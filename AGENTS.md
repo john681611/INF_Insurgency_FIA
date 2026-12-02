@@ -13,6 +13,8 @@ Before writing or changing Arma Reforger code (Enfusion scripts, prefabs, config
 
 ## Pending work (deliberately uncommitted)
 
+**Keep Empty Mags** (new addon, its own nested git repo at https://github.com/john681611/Keep-Empty-Mags, not tracked here): it is being built with the AI-native SDLC playbook. Built and working locally (keep empties, "Reload and drop magazine", notifications, 13 languages); next the user publishes, then multiplayer tests (plan task 7). Read `Keep Empty Mags\AGENTS.md` before continuing. No code until the user accepts `plan.md`.
+
 **Camp footprint blocked by its own saved cache** (`Insurgency Advanced`, uncommitted on purpose; the user asked to leave it uncommitted until it is tested on the server. Do not commit or push it without being asked.)
 
 - Problem: a server restart with saves in place failed with `[INF_ForestCamps] Static composition not ready: <key>; retrying startup.` forever for one camp, blocking defences (they start after camps are ready). A fresh start has no issue.
