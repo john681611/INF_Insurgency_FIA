@@ -103,6 +103,7 @@ class INF_PrisonerComponent : ScriptComponent
 	protected static const float PENALTY_COOLDOWN_MS = 3000;
 	// Glancing bumps and scrapes do not count as abuse.
 	protected static const float MIN_COUNTED_DAMAGE = 5;
+	protected static const float LIGHTNING_CHANCE = 0.10;
 
 	// Bleeding and its fatal "true" damage carry the original attacker, so a prisoner dying of wounds from before capture must not blame the captor.
 	protected static bool IsExemptDamage(EDamageType type)
@@ -432,7 +433,7 @@ class INF_PrisonerComponent : ScriptComponent
 		Print(string.Format("[INF_Prisoners] Prisoner abuse counted (damage %1, type %2, attacker player %3).", context.damageValue, typename.EnumToString(EDamageType, context.damageType), attackerID));
 
 		string offenderName = players.GetPlayerName(attackerID);
-		if (Math.RandomFloat01() >= 0.20)
+		if (Math.RandomFloat01() >= LIGHTNING_CHANCE)
 		{
 			BroadcastPrisonerWarning(string.Format("The Flying Spaghetti Monster saw what %1 did to a prisoner. He is watching, and His patience is not endless.", offenderName));
 			return;

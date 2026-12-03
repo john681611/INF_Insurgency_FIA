@@ -13,14 +13,15 @@ MIN_DAMAGE = 5
 def penalty(server=True, captured=True, cooling_down=False, damage=10,
             kind="KINETIC", player=1, offender_alive=True, roll=0, already_dead=False):
     return (server and captured and not cooling_down and not already_dead and damage >= MIN_DAMAGE
-            and kind not in EXEMPT and player > 0 and offender_alive and roll < .20)
+            and kind not in EXEMPT and player > 0 and offender_alive and roll < .10)
 
 
 class PrisonerAccountability(unittest.TestCase):
-    def test_exact_twenty_percent_threshold(self):
-        for roll, expected in ((0, True), (.199999, True), (.20, False), (.999999, False)):
+    def test_exact_ten_percent_threshold(self):
+        for roll, expected in ((0, True), (.099999, True), (.10, False), (.999999, False)):
             self.assertEqual(penalty(roll=roll), expected)
-        self.assertIn("Math.RandomFloat01() >= 0.20", SOURCE)
+        self.assertIn("LIGHTNING_CHANCE = 0.10", SOURCE)
+        self.assertIn("Math.RandomFloat01() >= LIGHTNING_CHANCE", SOURCE)
 
     def test_real_player_attacks_count_once_per_cooldown_but_not_bleed_outs_or_scrapes(self):
         for server, captured, cooling_down in product((False, True), repeat=3):

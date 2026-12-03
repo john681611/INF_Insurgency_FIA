@@ -105,8 +105,8 @@ and any damage to a prisoner who is already dead do not count either (only the b
 kills can). A burst of hits is one offence: each prisoner has a 3 second cooldown. Every
 offence shows all connected players a warning naming the
 responsible player, through the existing reliable owner notification path; the
-warning replaces any hint already on screen. A 20% roll additionally strikes the
-offender with lightning (more severe wording); the other 80% get an ominous
+warning replaces any hint already on screen. A 10% roll additionally strikes the
+offender with lightning (more severe wording); the other 90% get an ominous
 warning only. Visual effects inherit native replication; direct penalty damage
 affects only the offender, not bystanders. Damage that is not attributed to a
 player is logged (rate limited) so a missed attack type can be found. Verify
