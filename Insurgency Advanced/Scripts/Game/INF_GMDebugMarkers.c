@@ -6,6 +6,24 @@ enum INF_EDebugMarkerLayers
 
 modded class SCR_MapMarkerManagerComponent
 {
+	// One-shot colour for the next inserted marker. A server marker is broadcast inside InsertStaticMarker, so a colour
+	// set after the insert would only reach players who join later.
+	protected static int s_iINFNextColorEntry = -1;
+
+	static void INF_SetNextColorEntry(int colorEntry)
+	{
+		s_iINFNextColorEntry = colorEntry;
+	}
+
+	override void InsertStaticMarker(SCR_MapMarkerBase marker, bool isLocal, bool isServerMarker = false)
+	{
+		if (s_iINFNextColorEntry >= 0 && marker)
+		{
+			marker.SetColorEntry(s_iINFNextColorEntry);
+			s_iINFNextColorEntry = -1;
+		}
+		super.InsertStaticMarker(marker, isLocal, isServerMarker);
+	}
 	// Unlike a local InsertStaticMarker, this never creates the widget itself and the marker is unowned from the start,
 	// so it never shows an author or delete button. The per-frame update calls OnUpdate before creating widgets, which
 	// needs one, so the marker starts disabled; map open and pan end enable it, creating the widget once.

@@ -221,15 +221,11 @@ modded class INS_IntelManager
 
 	override protected void CreateCacheMarker(int worldX, int worldZ, int distMetres, int cacheIndex)
 	{
+		// Applied by the marker manager before the base mod's insert broadcasts the marker to connected players.
+		SCR_MapMarkerManagerComponent.INF_SetNextColorEntry(INF_CacheHintColorEntry(distMetres));
 		super.CreateCacheMarker(worldX, worldZ, distMetres, cacheIndex);
-		if (cacheIndex < 0 || cacheIndex >= m_aCacheMarkers.Count())
-			return;
-
-		array<SCR_MapMarkerBase> markers = m_aCacheMarkers[cacheIndex];
-		if (markers.IsEmpty())
-			return;
-		SCR_MapMarkerBase marker = markers[markers.Count() - 1];
-		marker.SetColorEntry(INF_CacheHintColorEntry(distMetres));
+		// Cleared in case the base mod returned before inserting.
+		SCR_MapMarkerManagerComponent.INF_SetNextColorEntry(-1);
 	}
 
 	protected int INF_CacheHintColorEntry(int distMetres)

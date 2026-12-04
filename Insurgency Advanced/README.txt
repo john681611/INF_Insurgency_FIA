@@ -382,6 +382,11 @@ In a dedicated server's game.missionHeader configuration, add:
     }
   }
 Use any integer from 1 to 20. Restart into a fresh mission for a new selection.
+Insurgency Reforged's own settings (m_iCacheCount, patrols, vehicles,
+counterattacks and so on) keep that mod's defaults (3 caches) when a scenario
+or server header has no m_Insurgency block. Insurgency Reforged creates the
+block in script, which skips its attribute defaults and set every value to 0, so a
+locally hosted scenario with no block had no caches and failed to start.
 
 Mission header settings for server managers
 Every GM setting below can also be set in m_Insurgency. They are read once at

@@ -14,14 +14,21 @@ class CampSelectionAndWaves(unittest.TestCase):
     def test_count_is_header_only_with_default_and_range_validation(self):
         self.assertIn('[Attribute("7", UIWidgets.Slider', GRID)
         self.assertIn("modded class INS_MissionParams", GRID)
+        # Script-created params skip [Attribute] defaults; without these a conf with no m_Insurgency block gets 0 caches.
+        defaults = GRID.split("void INS_MissionParams()", 1)[1].split("}", 1)[0]
+        for line in ("m_iCacheCount = 3;", "m_iIntelThreshold = 10;", "m_fIntelDropChance = 0.05;",
+                     "m_bPatrolsEnabled = true;", "m_bVehiclesEnabled = true;", "m_bCounterAttacksEnabled = true;"):
+            self.assertIn(line, defaults)
+        rewards = (ROOT / "Scripts/Game/INF_ForestCampRewards.c").read_text()
+        self.assertIn("if (m_iCacheCount <= 0)", rewards)
         self.assertIn("MAX_CAMPS = 20", CAMP)
         self.assertIn("count < 1 || count > INF_ForestCamps.MAX_CAMPS", GRID)
         self.assertIn("header.m_Insurgency.m_iINFCampCount", GRID)
         self.assertNotIn("INF_SetCampCount", GRID)
         self.assertNotIn("INF_CampCountEditorAttribute", ATTR)
         header = (ROOT.parent / "INF Insurgency Everon/Missions/InsEden.conf").read_text()
-        # The Everon mission relies on the defaults (7 camps) and carries no m_Insurgency block.
-        self.assertNotIn("m_Insurgency", header)
+        # The Everon mission relies on the defaults (7 camps) and sets no INF values in its m_Insurgency block.
+        self.assertNotIn("m_iINF", header)
         for name in ("m_iINFDefencePercent", "m_iINFZoneVehicleLimit",
                      "m_iINFRequireCamps", "m_iINFRequireZones", "m_iINFRequireOfficers",
                      "m_iINFCounterAttackChance", "m_fINFQuestioningChance"):

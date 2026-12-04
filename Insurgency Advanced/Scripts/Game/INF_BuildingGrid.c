@@ -48,6 +48,38 @@ modded class INS_MissionParams
 	int m_iINFCacheObjective = -1;
 	[Attribute("-1", UIWidgets.EditBox, "Minutes between objective sense checks (0 to 60). 0 turns them off.", category: "Objectives")]
 	int m_iINFSenseCheckMinutes = -1;
+
+	// Insurgency Reforged creates m_Insurgency with a script 'new', which skips [Attribute] defaults. A scenario conf
+	// without an m_Insurgency block (a locally hosted game) then reads every base setting as 0: no caches, no patrols.
+	// Mirrors the base mod's attribute defaults; a conf or server missionHeader block still overrides them.
+	void INS_MissionParams()
+	{
+		m_iCacheCount = 3;
+		m_iIntelThreshold = 10;
+		m_fIntelDropChance = 0.05;
+		m_bPatrolsEnabled = true;
+		m_iGroupsPerTown = 1;
+		m_iGroupsPerVillage = 1;
+		m_iGroupsPerSettlement = 2;
+		m_fPatrolRespawnDelay = 3600;
+		m_bGarrisonsEnabled = true;
+		m_iGarrisonCacheExtraGroups = 2;
+		m_bVehiclesEnabled = true;
+		m_iMaxActiveVehicles = 4;
+		m_fWheeledRespawnDelay = 120;
+		m_fArmourRespawnDelay = 120;
+		m_fAircraftRespawnDelay = 120;
+		m_bCounterAttacksEnabled = true;
+		m_iMaxConcurrentCounterAttacks = 2;
+		m_fCounterAttackInterval = 600;
+		m_iMinSquadsPerAttack = 1;
+		m_iMaxSquadsPerAttack = 3;
+		m_fZoneCooldown = 1200;
+		m_bFieldThreatEnabled = true;
+		m_iMaxConcurrentFieldPatrols = 3;
+		m_fThreatMinCooldown = 600;
+		m_fThreatMaxCooldown = 1200;
+	}
 }
 
 // Applies one mission header override, rejecting values outside the attribute's range.

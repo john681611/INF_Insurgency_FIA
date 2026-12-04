@@ -3,6 +3,8 @@ from pathlib import Path
 import re
 import unittest
 
+from source_contracts import method_body
+
 ROOT = Path(__file__).resolve().parents[1]
 RULES = (ROOT / "Scripts" / "Game" / "INF_BlockControl.c").read_text()
 GRID = (ROOT / "Scripts" / "Game" / "INF_BuildingGrid.c").read_text()
@@ -125,9 +127,17 @@ class TravelEfficiency(unittest.TestCase):
     def test_altitude_limit_applies_only_to_vehicle_occupants(self):
         collect = RULES.split("void Collect(IEntity owner, INF_BlockPresence presence", 1)[1].split("while (!pending.IsEmpty())", 1)[0]
         self.assertIn("static const float MAX_VEHICLE_ALTITUDE = 30;", RULES)
-        self.assertIn("if (motionEntity && pos[1] - GetGame().GetWorld().GetSurfaceY(pos[0], pos[2]) > MAX_VEHICLE_ALTITUDE)", collect)
+        self.assertIn("if (motionEntity && HeightAboveSurface(pos) > MAX_VEHICLE_ALTITUDE)", collect)
         self.assertLess(collect.index("CompartmentAccessComponent.GetVehicleIn(entity)"),
                         collect.index("MAX_VEHICLE_ALTITUDE"))
+
+    def test_boats_over_deep_water_measure_from_the_water_surface(self):
+        height = method_body(RULES, "static float HeightAboveSurface(")
+        # Water is only looked up when the vehicle is already high above the terrain (the seabed at sea).
+        self.assertLess(height.index("if (height <= MAX_VEHICLE_ALTITUDE)"), height.index("GetWaterSurfaceY"))
+        self.assertIn("Vector(pos[0], ground, pos[2])", height)
+        self.assertIn("world.GetOceanBaseHeight()", height)
+        self.assertIn("Math.Min(height,", height)
 
     def test_travel_values_are_not_game_settings(self):
         for source in (GRID, EDITOR, CONFIG, (ROOT / "README.txt").read_text()):

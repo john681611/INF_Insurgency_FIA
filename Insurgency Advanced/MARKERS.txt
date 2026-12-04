@@ -304,7 +304,8 @@ Player-group scaling and fast travel
 In building-grid mode, living controlled characters within 200m of one another
 form connected player groups. Separate groups receive independent local coverage;
 dead characters, spectator/editor cameras and vehicle occupants more than 30m
-above terrain do not drive activation (players on foot have no altitude limit).
+above the terrain or water surface (whichever is higher, so boats at sea still
+count) do not drive activation (players on foot have no altitude limit).
 Passengers use their vehicle's physics velocity,
 not their character's local velocity or movement caused by teleporting.
 Fast-mode speed includes vertical motion; the forward corridor uses horizontal

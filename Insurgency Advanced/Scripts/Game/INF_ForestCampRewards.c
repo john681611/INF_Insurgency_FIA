@@ -514,6 +514,8 @@ modded class INS_CacheSpawnManager
 		m_aINFChosenCaches = chosen;
 		if (chosen.IsEmpty())
 		{
+			if (m_iCacheCount <= 0)
+				Print("[INF_ForestCampRewards] The mission header asks for no caches (m_iCacheCount 0); set m_iCacheCount in m_Insurgency.", LogLevel.ERROR);
 			Print("[INF_ForestCampRewards] No cache positions selected; static-site startup failed.", LogLevel.ERROR);
 			return;
 		}

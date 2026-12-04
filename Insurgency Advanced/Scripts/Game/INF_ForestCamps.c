@@ -6,10 +6,11 @@ modded class SCR_Faction
 	}
 }
 
-// Base callsigns shared by secured camps and player-built bases, so no two get the same name until the list runs out.
+// Base callsigns shared by secured camps and player-built bases, so no two get the same name until the faction's list runs out.
 class INF_BaseNames
 {
-	protected static ref array<int> s_aUsed;
+	// Used callsign indexes per faction key; each faction has its own pool size.
+	protected static ref map<string, ref array<int>> s_mUsed;
 
 	// A random unused callsign of the faction, or empty when the faction has none.
 	static string NextCallsign(Faction faction)
@@ -20,17 +21,32 @@ class INF_BaseNames
 		int count = scrFaction.INF_GetBaseCallsignCount();
 		if (count <= 0)
 			return string.Empty;
-		if (!s_aUsed)
-			s_aUsed = {};
-		if (s_aUsed.Count() >= count)
-			s_aUsed.Clear();
-		int index = Math.RandomInt(0, count);
-		while (s_aUsed.Contains(index))
-			index = Math.RandomInt(0, count);
+		if (!s_mUsed)
+			s_mUsed = new map<string, ref array<int>>();
+		string key = scrFaction.GetFactionKey();
+		array<int> used = s_mUsed.Get(key);
+		if (!used)
+		{
+			used = {};
+			s_mUsed.Set(key, used);
+		}
+		array<int> free = {};
+		for (int i = 0; i < count; i++)
+		{
+			if (!used.Contains(i))
+				free.Insert(i);
+		}
+		if (free.IsEmpty())
+		{
+			used.Clear();
+			for (int i = 0; i < count; i++)
+				free.Insert(i);
+		}
+		int index = free.GetRandomElement();
 		SCR_MilitaryBaseCallsign callsign = scrFaction.GetBaseCallsignByIndex(index);
 		if (!callsign)
 			return string.Empty;
-		s_aUsed.Insert(index);
+		used.Insert(index);
 		return WidgetManager.Translate(callsign.GetCallsignShort());
 	}
 }

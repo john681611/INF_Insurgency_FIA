@@ -54,6 +54,15 @@ class CampServices(unittest.TestCase):
         camps = (SCRIPTS / "INF_ForestCamps.c").read_text()
         self.assertIn("INF_BaseNames.NextCallsign(faction)", method_body(camps, "protected string GetCampName("))
 
+    def test_callsigns_are_tracked_per_faction_without_a_retry_loop(self):
+        camps = (SCRIPTS / "INF_ForestCamps.c").read_text()
+        pick = method_body(camps, "static string NextCallsign(")
+        # A shared list with a random retry loop hung when factions had different pool sizes.
+        self.assertIn("s_mUsed.Get(key)", pick)
+        self.assertIn("scrFaction.GetFactionKey()", pick)
+        self.assertIn("free.GetRandomElement()", pick)
+        self.assertNotIn("while", pick)
+
     def test_a_base_restored_after_its_saved_services_still_counts_them(self):
         init = method_body(SERVICES, "override void EOnInit(")
         self.assertLess(init.index("super.EOnInit(owner);"), init.index("INF_CampServices.SpawnPointAdded(this);"))

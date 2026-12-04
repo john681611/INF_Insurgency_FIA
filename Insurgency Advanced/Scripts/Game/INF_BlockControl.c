@@ -405,6 +405,21 @@ class INF_ActivationPolicy
 		return state.m_Fast;
 	}
 
+	// Height above the ground or the water, whichever is higher, so boats over deep water are not "flying".
+	static float HeightAboveSurface(vector pos)
+	{
+		BaseWorld world = GetGame().GetWorld();
+		float ground = world.GetSurfaceY(pos[0], pos[2]);
+		float height = pos[1] - ground;
+		if (height <= MAX_VEHICLE_ALTITUDE)
+			return height;
+		// Queried at the ground point, which is under the water when there is any.
+		EWaterSurfaceType waterType;
+		float lakeArea;
+		float water = SCR_WorldTools.GetWaterSurfaceY(world, Vector(pos[0], ground, pos[2]), waterType, lakeArea);
+		return Math.Min(height, pos[1] - Math.Max(world.GetOceanBaseHeight(), water));
+	}
+
 	static int ZoneLimit(int players)
 	{
 		if (players <= 1)
@@ -456,7 +471,7 @@ class INF_ActivationPolicy
 			}
 			vector pos = entity.GetOrigin();
 			IEntity motionEntity = CompartmentAccessComponent.GetVehicleIn(entity);
-			if (motionEntity && pos[1] - GetGame().GetWorld().GetSurfaceY(pos[0], pos[2]) > MAX_VEHICLE_ALTITUDE)
+			if (motionEntity && HeightAboveSurface(pos) > MAX_VEHICLE_ALTITUDE)
 			{
 				s_FastPlayers.Remove(id);
 				continue;
