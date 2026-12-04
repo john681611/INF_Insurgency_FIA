@@ -256,13 +256,22 @@ class INF_TravelState
 	IEntity m_Character;
 	bool m_Fast;
 	float m_AboveSince = -1;
+	float m_EarlySince = -1;
 	float m_BelowSince = -1;
 }
 
 class INF_ActivationPolicy
 {
 	static const float GROUP_RADIUS = 300;
-	static const float MAX_ALTITUDE = 50;
+	// Vehicle occupants (helicopters) higher than this above terrain do not activate zones. Players on foot have no limit.
+	static const float MAX_VEHICLE_ALTITUDE = 30;
+	// Fast travel: entering it limits a group to the two-zone forward corridor. Speeds are km/h, durations seconds.
+	static const float TRAVEL_ENTER_SPEED = 50;
+	static const float TRAVEL_ENTER_SECONDS = 20;
+	static const float TRAVEL_EARLY_SPEED = 100;
+	static const float TRAVEL_EARLY_SECONDS = 5;
+	static const float TRAVEL_EXIT_SPEED = 30;
+	static const float TRAVEL_EXIT_SECONDS = 15;
 	static const float PRESSURE_HOLD_MS = 180000;
 	static const float PRESSURE_STEP_MS = 60000;
 	protected static ref map<int, ref INF_TravelState> s_FastPlayers = new map<int, ref INF_TravelState>();
@@ -353,27 +362,38 @@ class INF_ActivationPolicy
 		if (!state.m_Fast)
 		{
 			state.m_BelowSince = -1;
-			if (speed * 3.6 >= patrols.INF_GetTravelSetting(0))
+			float kph = speed * 3.6;
+			if (kph >= TRAVEL_EARLY_SPEED)
+			{
+				if (state.m_EarlySince < 0)
+					state.m_EarlySince = now;
+			}
+			else
+				state.m_EarlySince = -1;
+			if (kph >= TRAVEL_ENTER_SPEED)
 			{
 				if (state.m_AboveSince < 0)
 					state.m_AboveSince = now;
-				if (now - state.m_AboveSince >= patrols.INF_GetTravelSetting(2) * 1000)
-				{
-					state.m_Fast = true;
-					state.m_AboveSince = -1;
-				}
 			}
 			else
 				state.m_AboveSince = -1;
+			if ((state.m_EarlySince >= 0 && now - state.m_EarlySince >= TRAVEL_EARLY_SECONDS * 1000)
+				|| (state.m_AboveSince >= 0 && now - state.m_AboveSince >= TRAVEL_ENTER_SECONDS * 1000))
+			{
+				state.m_Fast = true;
+				state.m_AboveSince = -1;
+				state.m_EarlySince = -1;
+			}
 		}
 		else
 		{
 			state.m_AboveSince = -1;
-			if (speed * 3.6 < patrols.INF_GetTravelSetting(1))
+			state.m_EarlySince = -1;
+			if (speed * 3.6 < TRAVEL_EXIT_SPEED)
 			{
 				if (state.m_BelowSince < 0)
 					state.m_BelowSince = now;
-				if (now - state.m_BelowSince >= patrols.INF_GetTravelSetting(3) * 1000)
+				if (now - state.m_BelowSince >= TRAVEL_EXIT_SECONDS * 1000)
 				{
 					state.m_Fast = false;
 					state.m_BelowSince = -1;
@@ -435,12 +455,12 @@ class INF_ActivationPolicy
 				continue;
 			}
 			vector pos = entity.GetOrigin();
-			if (pos[1] - GetGame().GetWorld().GetSurfaceY(pos[0], pos[2]) > MAX_ALTITUDE)
+			IEntity motionEntity = CompartmentAccessComponent.GetVehicleIn(entity);
+			if (motionEntity && pos[1] - GetGame().GetWorld().GetSurfaceY(pos[0], pos[2]) > MAX_VEHICLE_ALTITUDE)
 			{
 				s_FastPlayers.Remove(id);
 				continue;
 			}
-			IEntity motionEntity = CompartmentAccessComponent.GetVehicleIn(entity);
 			if (!motionEntity)
 				motionEntity = entity;
 			vector velocity;

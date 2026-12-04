@@ -94,25 +94,16 @@ class CampCompositions(unittest.TestCase):
             "INF_RequireOfficersEditorAttribute": "{6AA19CB200000324}",
             "INS_DebugCacheMarkersEditorAttribute": "{494E53000000001C}",
         }
-        travel = {(name, guid) for name, guid in (
-            ("INF_TravelSettingEditorAttribute", "{6AA19CB200000309}"),
-            ("INF_TravelExitSpeedEditorAttribute", "{6AA19CB20000030B}"),
-            ("INF_TravelEntryDurationEditorAttribute", "{6AA19CB20000030D}"),
-            ("INF_TravelExitDurationEditorAttribute", "{6AA19CB20000030F}"))}
         vehicles = {("INF_ZoneVehicleSettingEditorAttribute", "{6AA19CB200000610}"),
                     ("INF_ZoneVehicleLimitEditorAttribute", "{6AA19CB200000612}")}
-        self.assertEqual(set(attributes), set(expected.items()) | travel | vehicles)
+        self.assertEqual(set(attributes), set(expected.items()) | vehicles)
 
     def test_custom_runtime_settings_also_have_workbench_attributes(self):
         for source, field in ((GRID, "m_iINFSiteStrengthMultiplier"),
                               (GRID, "m_iINFChance"),
                               (INTEL, "m_bINFRequireCamps"),
                               (INTEL, "m_bINFRequireZones"),
-                              (INTEL, "m_bINFRequireOfficers"),
-                              (GRID, "m_fINFTravelEnterSpeed"),
-                              (GRID, "m_fINFTravelExitSpeed"),
-                              (GRID, "m_fINFTravelEnterSeconds"),
-                              (GRID, "m_fINFTravelExitSeconds")):
+                              (INTEL, "m_bINFRequireOfficers")):
             declaration = re.search(
                 r'(\[Attribute\([^\n]+\), RplProp\([^\n)]*\)\]\s*protected\s+\w+\s+' +
                 field + r'\b)', source)

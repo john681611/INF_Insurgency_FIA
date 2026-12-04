@@ -66,15 +66,13 @@ class MaterialisedDefenders(unittest.TestCase):
         ):
             self.assertEqual(defeated or (living_now == 0 and elapsed >= 30000), failed)
 
-    def test_fast_travel_uses_configured_thresholds_and_world_time(self):
+    def test_fast_travel_uses_constant_thresholds_and_world_time(self):
         body = RULES.split("static bool IsFast(", 1)[1].split("\n\t}", 1)[0]
-        for setting in range(4):
-            self.assertIn(f"INF_GetTravelSetting({setting})", body)
+        for constant in ("TRAVEL_ENTER_SPEED", "TRAVEL_ENTER_SECONDS", "TRAVEL_EARLY_SPEED",
+                         "TRAVEL_EARLY_SECONDS", "TRAVEL_EXIT_SPEED", "TRAVEL_EXIT_SECONDS"):
+            self.assertIn(constant, body)
         self.assertIn("now - state.m_AboveSince", body)
         self.assertIn("now - state.m_BelowSince", body)
-        for field, value in (("EnterSpeed", 50), ("ExitSpeed", 30),
-                             ("EnterSeconds", 20), ("ExitSeconds", 15)):
-            self.assertRegex(AI, rf"m_fINFTravel{field} = {value};")
 
 
 if __name__ == "__main__":

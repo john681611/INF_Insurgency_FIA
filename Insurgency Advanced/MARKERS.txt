@@ -303,8 +303,9 @@ not living counts, and 128 is a ceiling rather than a target population.
 Player-group scaling and fast travel
 In building-grid mode, living controlled characters within 200m of one another
 form connected player groups. Separate groups receive independent local coverage;
-dead characters, spectator/editor cameras and characters more than 50m above
-terrain do not drive activation. Passengers use their vehicle's physics velocity,
+dead characters, spectator/editor cameras and vehicle occupants more than 30m
+above terrain do not drive activation (players on foot have no altitude limit).
+Passengers use their vehicle's physics velocity,
 not their character's local velocity or movement caused by teleporting.
 Fast-mode speed includes vertical motion; the forward corridor uses horizontal
 velocity. A fast vertical climb/descent with no horizontal direction therefore
@@ -333,11 +334,11 @@ Grid counterattack targets also require current engagement relevance, preventing
 high flyovers and fast-only drive-throughs from triggering attacks behind them.
 
 When every member of a group is travelling fast, its local limit becomes two.
-Fast mode enters after 20 continuous seconds at or above 50km/h. It exits
-after 15 continuous seconds below 30km/h. A speed interruption resets the
-pending timer. All four values are editable in the GM Travel Efficiency
-controls and Workbench manager attributes. Exit speed must be below entry
-speed. GM changes reset travel state/timers, not group-pressure budgets.
+Fast mode enters after 20 continuous seconds at or above 50km/h, or after 5
+continuous seconds at or above 100km/h. It exits after 15 continuous seconds
+below 30km/h. A speed interruption resets the pending timer. These values are
+hard-coded constants in INF_ActivationPolicy (INF_BlockControl.c), not game
+settings.
 Respawn, disconnect and altitude exclusion discard old travel observations.
 These are activation rules, not capture permissions; vehicle occupants cannot
 capture zones.
@@ -618,11 +619,12 @@ Acceptance checks in the intended mission/server
 23. Drive at least 50km/h for 20 continuous seconds: only then should the
     fast-only group use the two-zone forward corridor. Short bursts must not
     switch mode. Stay below 30km/h for 15 continuous seconds to restore normal
-    coverage; touching 30km/h resets the exit timer. Change all four GM settings
-    and confirm timer reset, input validation and updated activation logs.
+    coverage; touching 30km/h resets the exit timer. Fly or drive at 100km/h
+    or more: fast mode must start after 5 continuous seconds.
     Check passengers, turns, teleports, queued spawns, a nearby foot player and
-    aircraft just below/above 50m above terrain. High flyovers alone must not
-    activate ground zones. Verify [INF_Activation] logs and empty-source retries.
+    aircraft just below/above 30m above terrain. High flyovers alone must not
+    activate ground zones; players on foot activate at any height.
+    Verify [INF_Activation] logs and empty-source retries.
 24. Gather four players: allowance rises to 10 immediately. Kill or separate
     teammates: survivors retain 10 through the three-minute hold, drop to 6
     after four minutes and 4 after five. Repeated checks must not extend this.

@@ -28,14 +28,6 @@ modded class INS_MissionParams
 	int m_iINFDefencesPerZone = -1;
 	[Attribute("-1", UIWidgets.EditBox, "Soldiers per road defence guard group (2 to 8).", category: "Defences")]
 	int m_iINFDefenceGuards = -1;
-	[Attribute("-1", UIWidgets.EditBox, "Travel efficiency entry speed in km/h (1 to 200).", category: "Travel Efficiency")]
-	float m_fINFTravelEnterSpeed = -1;
-	[Attribute("-1", UIWidgets.EditBox, "Travel efficiency exit speed in km/h (0 to 199).", category: "Travel Efficiency")]
-	float m_fINFTravelExitSpeed = -1;
-	[Attribute("-1", UIWidgets.EditBox, "Seconds at entry speed before travel efficiency starts (1 to 180).", category: "Travel Efficiency")]
-	float m_fINFTravelEnterSeconds = -1;
-	[Attribute("-1", UIWidgets.EditBox, "Seconds below exit speed before it ends (1 to 180).", category: "Travel Efficiency")]
-	float m_fINFTravelExitSeconds = -1;
 	[Attribute("-1", UIWidgets.EditBox, "Zone vehicle chance percent (0 to 100).", category: "Zone Vehicles")]
 	int m_iINFZoneVehicleChance = -1;
 	[Attribute("-1", UIWidgets.EditBox, "Zone vehicle cap (0 to 32).", category: "Zone Vehicles")]
@@ -715,24 +707,6 @@ modded class INS_AmbientPatrolManager
 		INF_HeaderSettings.Int(params.m_iINFDefencesPerZone, 1, 4, "m_iINFDefencesPerZone", m_iINFDefencesPerZone);
 		INF_HeaderSettings.Int(params.m_iINFDefenceGuards, 2, 8, "m_iINFDefenceGuards", m_iINFDefenceGuards);
 
-		float enterSpeed = m_fINFTravelEnterSpeed;
-		float exitSpeed = m_fINFTravelExitSpeed;
-		float enterSeconds = m_fINFTravelEnterSeconds;
-		float exitSeconds = m_fINFTravelExitSeconds;
-		INF_HeaderSettings.Float(params.m_fINFTravelEnterSpeed, 1, 200, "m_fINFTravelEnterSpeed", enterSpeed);
-		INF_HeaderSettings.Float(params.m_fINFTravelExitSpeed, 0, 199, "m_fINFTravelExitSpeed", exitSpeed);
-		INF_HeaderSettings.Float(params.m_fINFTravelEnterSeconds, 1, 180, "m_fINFTravelEnterSeconds", enterSeconds);
-		INF_HeaderSettings.Float(params.m_fINFTravelExitSeconds, 1, 180, "m_fINFTravelExitSeconds", exitSeconds);
-		if (enterSpeed <= exitSpeed)
-			Print("[INF_Header] Travel entry speed must exceed exit speed; keeping the game mode travel settings.", LogLevel.ERROR);
-		else
-		{
-			m_fINFTravelEnterSpeed = enterSpeed;
-			m_fINFTravelExitSpeed = exitSpeed;
-			m_fINFTravelEnterSeconds = enterSeconds;
-			m_fINFTravelExitSeconds = exitSeconds;
-		}
-
 		INS_AmbientVehicleManager vehicles = INS_AmbientVehicleManager.Cast(GetOwner().FindComponent(INS_AmbientVehicleManager));
 		if (vehicles)
 			vehicles.INF_ApplyHeaderSettings(params);
@@ -803,61 +777,6 @@ modded class INS_AmbientPatrolManager
 	bool INF_UsesBuildingGrid()
 	{
 		return m_bINFBuildingGrid;
-	}
-
-	[Attribute("50", UIWidgets.Slider, "Sustained speed to enter travel efficiency (km/h).", "1 200 1", category: "Travel Efficiency"), RplProp()]
-	protected float m_fINFTravelEnterSpeed = 50;
-	[Attribute("30", UIWidgets.Slider, "Speed below which normal activation can resume (km/h).", "0 199 1", category: "Travel Efficiency"), RplProp()]
-	protected float m_fINFTravelExitSpeed = 30;
-	[Attribute("20", UIWidgets.Slider, "Continuous seconds at or above the entry speed.", "1 180 1", category: "Travel Efficiency"), RplProp()]
-	protected float m_fINFTravelEnterSeconds = 20;
-	[Attribute("15", UIWidgets.Slider, "Continuous seconds below the exit speed.", "1 180 1", category: "Travel Efficiency"), RplProp()]
-	protected float m_fINFTravelExitSeconds = 15;
-
-	float INF_GetTravelSetting(int setting)
-	{
-		switch (setting)
-		{
-			case 0: return m_fINFTravelEnterSpeed;
-			case 1: return m_fINFTravelExitSpeed;
-			case 2: return m_fINFTravelEnterSeconds;
-			case 3: return m_fINFTravelExitSeconds;
-		}
-		Print("[INF_Activation] Unknown travel-efficiency setting.", LogLevel.ERROR);
-		return 0;
-	}
-
-	void INF_SetTravelSetting(int setting, float value)
-	{
-		if (!Replication.IsServer())
-			return;
-		float minimum = 1;
-		float maximum = 180;
-		if (setting == 0)
-			maximum = 200;
-		if (setting == 1)
-		{
-			minimum = 0;
-			maximum = 199;
-		}
-		if (setting < 0 || setting > 3 || !(value >= minimum && value <= maximum)
-			|| (setting == 0 && value <= m_fINFTravelExitSpeed)
-			|| (setting == 1 && value >= m_fINFTravelEnterSpeed))
-		{
-			Print("[INF_Activation] Invalid travel setting: entry must exceed exit speed; speeds 1-200/0-199 km/h and durations 1-180 seconds.", LogLevel.ERROR);
-			return;
-		}
-		switch (setting)
-		{
-			case 0: m_fINFTravelEnterSpeed = value; break;
-			case 1: m_fINFTravelExitSpeed = value; break;
-			case 2: m_fINFTravelEnterSeconds = value; break;
-			case 3: m_fINFTravelExitSeconds = value; break;
-		}
-		INF_ActivationPolicy.ResetTravel();
-		if (m_INFZoneStates)
-			m_INFZoneStates.InvalidatePresence();
-		Replication.BumpMe();
 	}
 
 	override void OnGameModeStart()

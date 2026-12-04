@@ -381,10 +381,6 @@ the range log an error and keep the game mode value. Complete default header:
       "m_fINFDefenceOwnerDistance": -1,
       "m_iINFDefencesPerZone": -1,
       "m_iINFDefenceGuards": -1,
-      "m_fINFTravelEnterSpeed": -1,
-      "m_fINFTravelExitSpeed": -1,
-      "m_fINFTravelEnterSeconds": -1,
-      "m_fINFTravelExitSeconds": -1,
       "m_iINFZoneVehicleChance": -1,
       "m_iINFZoneVehicleLimit": -1,
       "m_fINFQuestioningChance": -1,
@@ -407,10 +403,6 @@ Game mode defaults and ranges when left at -1:
   m_fINFDefenceOwnerDistance    1000   200-3000 metres
   m_iINFDefencesPerZone         2      1-4
   m_iINFDefenceGuards           4      2-8 (road defences; small flat ones use 2-4)
-  m_fINFTravelEnterSpeed        50     1-200 km/h, must exceed exit speed
-  m_fINFTravelExitSpeed         30     0-199 km/h
-  m_fINFTravelEnterSeconds      20     1-180
-  m_fINFTravelExitSeconds       15     1-180
   m_iINFZoneVehicleChance       30     0-100 percent
   m_iINFZoneVehicleLimit        6      0-32
   m_fINFQuestioningChance       twice the body-search chance, capped at 1; 0-1

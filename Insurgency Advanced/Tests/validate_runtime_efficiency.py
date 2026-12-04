@@ -183,7 +183,6 @@ class RuntimeEfficiency(unittest.TestCase):
         self.assertIn("m_GroupPositions.Clear()", invalid)
         self.assertIn("Invalidate()", method_body(PRESENCE, "void CollectPlayers("))
         self.assertIn("m_Presence.Invalidate()", method_body(CORE, "void InvalidatePresence("))
-        self.assertIn("InvalidatePresence()", method_body(GRID, "void INF_SetTravelSetting("))
         queued = method_body(GRID, "protected void INF_SpawnQueued(")
         self.assertIn("GetPresence().ActivationPolicy(GetOwner())", queued)
         self.assertNotIn("policy.Collect(", queued)

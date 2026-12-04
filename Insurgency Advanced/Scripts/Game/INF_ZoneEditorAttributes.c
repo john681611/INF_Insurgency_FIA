@@ -126,63 +126,6 @@ class INF_IntelSourceEditorAttribute : SCR_BaseEditorAttribute
 	}
 }
 
-[BaseContainerProps(), SCR_BaseEditorAttributeCustomTitle()]
-class INF_TravelSettingEditorAttribute : SCR_BaseValueListEditorAttribute
-{
-	[Attribute("0")]
-	protected int m_iSetting;
-
-	override SCR_BaseEditorAttributeVar ReadVariable(Managed item, SCR_AttributesManagerEditorComponent manager)
-	{
-		if (!IsGameMode(item))
-			return null;
-		INS_AmbientPatrolManager patrols = INF_ZoneEditorContext.Grid(m_GameMode);
-		if (!patrols)
-			return null;
-		return SCR_BaseEditorAttributeVar.CreateFloat(patrols.INF_GetTravelSetting(m_iSetting));
-	}
-
-	override void WriteVariable(Managed item, SCR_BaseEditorAttributeVar var,
-		SCR_AttributesManagerEditorComponent manager, int playerID)
-	{
-		if (!var || !IsGameMode(item))
-			return;
-		INS_AmbientPatrolManager patrols = INF_ZoneEditorContext.Grid(m_GameMode);
-		if (patrols)
-			patrols.INF_SetTravelSetting(m_iSetting, var.GetFloat());
-	}
-
-	override int GetEntries(notnull array<ref SCR_BaseEditorAttributeEntry> outEntries)
-	{
-		float minimum = 1;
-		float maximum = 180;
-		if (m_iSetting == 0)
-			maximum = 200;
-		if (m_iSetting == 1)
-		{
-			minimum = 0;
-			maximum = 199;
-		}
-		outEntries.Insert(new SCR_BaseEditorAttributeEntrySlider(new INS_SliderValues(minimum, maximum, 1)));
-		return outEntries.Count();
-	}
-}
-
-[BaseContainerProps(), SCR_BaseEditorAttributeCustomTitle()]
-class INF_TravelExitSpeedEditorAttribute : INF_TravelSettingEditorAttribute
-{
-}
-
-[BaseContainerProps(), SCR_BaseEditorAttributeCustomTitle()]
-class INF_TravelEntryDurationEditorAttribute : INF_TravelSettingEditorAttribute
-{
-}
-
-[BaseContainerProps(), SCR_BaseEditorAttributeCustomTitle()]
-class INF_TravelExitDurationEditorAttribute : INF_TravelSettingEditorAttribute
-{
-}
-
 modded class INS_MaxConcurrentCounterAttacksEditorAttribute
 {
 	override int GetEntries(notnull array<ref SCR_BaseEditorAttributeEntry> outEntries)

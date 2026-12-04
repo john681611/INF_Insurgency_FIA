@@ -322,7 +322,7 @@ class Prisoners(unittest.TestCase):
             self.assertEqual(0.999999 < chance, chance == 1)
 
     def test_gm_percentage_slider_uses_probability_units(self):
-        attribute = method(ATTRIBUTES, "class INF_QuestioningChanceEditorAttribute", "class INF_TravelSettingEditorAttribute")
+        attribute = method(ATTRIBUTES, "class INF_QuestioningChanceEditorAttribute", "class INF_IntelSourceEditorAttribute")
         for text in ("INF_ZoneEditorContext.Grid", "INF_GetQuestioningChance() * 100",
                      "INF_SetQuestioningChance(var.GetFloat() / 100)",
                      "new INS_SliderValues(0, 100, 1)"):

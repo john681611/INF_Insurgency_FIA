@@ -1,4 +1,4 @@
-"""Timed travel activation and live GM settings contracts; no engine execution."""
+"""Timed travel activation contracts; no engine execution."""
 from pathlib import Path
 import re
 import unittest
@@ -9,8 +9,8 @@ GRID = (ROOT / "Scripts" / "Game" / "INF_BuildingGrid.c").read_text()
 EDITOR = (ROOT / "Scripts" / "Game" / "INF_ZoneEditorAttributes.c").read_text()
 CONFIG = (ROOT / "Configs" / "Editor" / "AttributeLists" / "Edit.conf").read_text()
 DEFAULTS = {
-    field: float(re.search(r"m_fINFTravel" + field + r" = ([\d.]+);", GRID).group(1))
-    for field in ("EnterSpeed", "ExitSpeed", "EnterSeconds", "ExitSeconds")
+    field: float(re.search(r"static const float TRAVEL_" + field + r" = ([\d.]+);", RULES).group(1))
+    for field in ("ENTER_SPEED", "ENTER_SECONDS", "EARLY_SPEED", "EARLY_SECONDS", "EXIT_SPEED", "EXIT_SECONDS")
 }
 
 
@@ -18,25 +18,34 @@ class TravelModel:
     def __init__(self):
         self.fast = False
         self.above = None
+        self.early = None
         self.below = None
 
     def sample(self, kph, now):
         if not self.fast:
             self.below = None
-            if kph >= DEFAULTS["EnterSpeed"]:
+            if kph >= DEFAULTS["EARLY_SPEED"]:
+                if self.early is None:
+                    self.early = now
+            else:
+                self.early = None
+            if kph >= DEFAULTS["ENTER_SPEED"]:
                 if self.above is None:
                     self.above = now
-                if now - self.above >= DEFAULTS["EnterSeconds"]:
-                    self.fast = True
-                    self.above = None
             else:
                 self.above = None
+            if (self.early is not None and now - self.early >= DEFAULTS["EARLY_SECONDS"]) or \
+                    (self.above is not None and now - self.above >= DEFAULTS["ENTER_SECONDS"]):
+                self.fast = True
+                self.above = None
+                self.early = None
         else:
             self.above = None
-            if kph < DEFAULTS["ExitSpeed"]:
+            self.early = None
+            if kph < DEFAULTS["EXIT_SPEED"]:
                 if self.below is None:
                     self.below = now
-                if now - self.below >= DEFAULTS["ExitSeconds"]:
+                if now - self.below >= DEFAULTS["EXIT_SECONDS"]:
                     self.fast = False
                     self.below = None
             else:
@@ -46,7 +55,8 @@ class TravelModel:
 
 class TravelEfficiency(unittest.TestCase):
     def test_defaults_and_exact_sustained_entry_boundary(self):
-        self.assertEqual(DEFAULTS, {"EnterSpeed": 50, "ExitSpeed": 30, "EnterSeconds": 20, "ExitSeconds": 15})
+        self.assertEqual(DEFAULTS, {"ENTER_SPEED": 50, "ENTER_SECONDS": 20, "EARLY_SPEED": 100,
+                                    "EARLY_SECONDS": 5, "EXIT_SPEED": 30, "EXIT_SECONDS": 15})
         model = TravelModel()
         self.assertFalse(model.sample(50, 0))
         for _ in range(50):
@@ -59,6 +69,22 @@ class TravelEfficiency(unittest.TestCase):
         for speed, now, expected in ((60, 0, False), (60, 19, False),
                                      (49, 19.5, False), (60, 20, False),
                                      (60, 39.999, False), (60, 40, True)):
+            self.assertEqual(model.sample(speed, now), expected)
+
+    def test_high_speed_enters_early(self):
+        model = TravelModel()
+        self.assertFalse(model.sample(100, 0))
+        self.assertFalse(model.sample(100, 4.999))
+        self.assertTrue(model.sample(100, 5))
+
+    def test_high_speed_interruption_resets_only_the_early_timer(self):
+        model = TravelModel()
+        for speed, now, expected in ((120, 0, False), (120, 4, False), (80, 4.5, False),
+                                     (120, 5, False), (120, 9.999, False), (120, 10, True)):
+            self.assertEqual(model.sample(speed, now), expected)
+        model = TravelModel()
+        for speed, now, expected in ((60, 0, False), (120, 16, False), (80, 18, False),
+                                     (80, 20, True)):
             self.assertEqual(model.sample(speed, now), expected)
 
     def test_exit_requires_fifteen_continuous_seconds_strictly_below_thirty(self):
@@ -86,28 +112,27 @@ class TravelEfficiency(unittest.TestCase):
     def test_engine_logic_uses_world_time_and_clears_stale_identity(self):
         body = RULES.split("static bool IsFast(", 1)[1].split("static int ZoneLimit(", 1)[0]
         self.assertIn("state.m_Character != character", body)
-        self.assertIn("speed * 3.6 >= patrols.INF_GetTravelSetting(0)", body)
-        self.assertIn("speed * 3.6 < patrols.INF_GetTravelSetting(1)", body)
-        self.assertIn("now - state.m_AboveSince >= patrols.INF_GetTravelSetting(2) * 1000", body)
-        self.assertIn("now - state.m_BelowSince >= patrols.INF_GetTravelSetting(3) * 1000", body)
+        self.assertIn("kph >= TRAVEL_EARLY_SPEED", body)
+        self.assertIn("kph >= TRAVEL_ENTER_SPEED", body)
+        self.assertIn("speed * 3.6 < TRAVEL_EXIT_SPEED", body)
+        self.assertIn("now - state.m_EarlySince >= TRAVEL_EARLY_SECONDS * 1000", body)
+        self.assertIn("now - state.m_AboveSince >= TRAVEL_ENTER_SECONDS * 1000", body)
+        self.assertIn("now - state.m_BelowSince >= TRAVEL_EXIT_SECONDS * 1000", body)
         self.assertIn("GetGame().GetWorld().GetWorldTime(), patrols, entity", RULES)
         self.assertIn("s_FastPlayers.Remove(id)", RULES)
         self.assertIn("s_FastPlayers.Remove(s_FastPlayers.GetKey(stale))", RULES)
 
-    def test_all_four_settings_are_wired_and_reset_only_travel_state(self):
-        entries = re.findall(r'INF_Travel\w*EditorAttribute\s+"[^"]+"\s*\{\s*m_iSetting (\d)', CONFIG)
-        self.assertEqual(entries, ["0", "1", "2", "3"])
-        self.assertIn("patrols.INF_GetTravelSetting(m_iSetting)", EDITOR)
-        self.assertIn("patrols.INF_SetTravelSetting(m_iSetting, var.GetFloat())", EDITOR)
-        setter = GRID.split("void INF_SetTravelSetting(", 1)[1].split("override void OnGameModeStart()", 1)[0]
-        self.assertIn("!Replication.IsServer()", setter)
-        self.assertIn("value <= m_fINFTravelExitSpeed", setter)
-        self.assertIn("value >= m_fINFTravelEnterSpeed", setter)
-        self.assertIn("!(value >= minimum && value <= maximum)", setter)
-        self.assertIn("LogLevel.ERROR", setter)
-        self.assertIn("Replication.BumpMe()", setter)
-        self.assertIn("INF_ActivationPolicy.ResetTravel()", setter)
-        self.assertNotIn("INF_ActivationPolicy.Reset()", setter)
+    def test_altitude_limit_applies_only_to_vehicle_occupants(self):
+        collect = RULES.split("void Collect(IEntity owner, INF_BlockPresence presence", 1)[1].split("while (!pending.IsEmpty())", 1)[0]
+        self.assertIn("static const float MAX_VEHICLE_ALTITUDE = 30;", RULES)
+        self.assertIn("if (motionEntity && pos[1] - GetGame().GetWorld().GetSurfaceY(pos[0], pos[2]) > MAX_VEHICLE_ALTITUDE)", collect)
+        self.assertLess(collect.index("CompartmentAccessComponent.GetVehicleIn(entity)"),
+                        collect.index("MAX_VEHICLE_ALTITUDE"))
+
+    def test_travel_values_are_not_game_settings(self):
+        for source in (GRID, EDITOR, CONFIG, (ROOT / "README.txt").read_text()):
+            self.assertNotIn("INFTravel", source)
+            self.assertNotIn("TravelSetting", source)
 
 
 if __name__ == "__main__":
