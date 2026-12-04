@@ -6,6 +6,23 @@ enum INF_EDebugMarkerLayers
 
 modded class SCR_MapMarkerManagerComponent
 {
+	// Unlike a local InsertStaticMarker, this never creates the widget itself and the marker is unowned from the start,
+	// so it never shows an author or delete button. The per-frame update calls OnUpdate before creating widgets, which
+	// needs one, so the marker starts disabled; map open and pan end enable it, creating the widget once.
+	void INF_InsertLocalMarker(notnull SCR_MapMarkerBase marker)
+	{
+		marker.SetMarkerOwnerID(-1);
+		marker.SetUpdateDisabled(true);
+		m_aDisabledMarkers.Insert(marker);
+		SCR_MapEntity mapEntity = SCR_MapEntity.GetMapInstance();
+		if (!mapEntity || !mapEntity.IsOpen() || !mapEntity.GetMapMenuRoot())
+			return;
+		// Already open: enable now, but keep it disabled if the widget could not be created yet.
+		SetStaticMarkerDisabled(marker, false);
+		if (!marker.GetRootWidget())
+			SetStaticMarkerDisabled(marker, true);
+	}
+
 	void INF_RemoveLocalDebugMarker(SCR_MapMarkerBase marker)
 	{
 		if (!marker || marker.GetMarkerID() != -1)

@@ -192,6 +192,7 @@ modded class INS_IntelManager
 	protected ref array<vector> m_aINFBasePositions = {};
 	protected ref array<string> m_aINFBaseNames = {};
 	protected ref array<int> m_aINFBaseKinds = {};
+	protected ref array<SCR_SpawnPoint> m_aINFBasePoints = {};
 
 	// 0 = player-built base, 1 = captured camp, 2 = command post (a campaign military base).
 	protected int INF_GetBaseKind(IEntity entity)
@@ -213,7 +214,7 @@ modded class INS_IntelManager
 	protected ref array<vector> m_aINFLocalDebugCaches = {};
 	protected ref array<vector> m_aINFLocalDebugCamps = {};
 	protected int m_iINFLocalDebugLayers;
-	protected const int BASE_MARKER_POLL_MS = 30000;
+	protected const int BASE_MARKER_DELAY_MS = 500;
 	protected int m_iINFDebugPositionRevision = -1;
 	protected ref array<vector> m_aINFDebugCachePositions = {};
 	protected ref array<vector> m_aINFDebugCampPositions = {};
@@ -312,7 +313,7 @@ modded class INS_IntelManager
 				INF_SetQuestioningChance(m_fINFQuestioningChance);
 			INF_QueueCampaignObjectives();
 		}
-		GetGame().GetCallqueue().CallLater(INF_RefreshBaseMarkers, 3000, false);
+		INF_WatchBaseSpawnPoints(!System.IsConsoleApp());
 	}
 
 	bool INF_IsObjectiveRequired(INF_EMissionObjective objective)
@@ -731,7 +732,6 @@ modded class INS_IntelManager
 		GetGame().GetCallqueue().Remove(INF_RefreshBaseMarkers);
 		if (m_bINFMissionEnded)
 			return;
-		GetGame().GetCallqueue().CallLater(INF_RefreshBaseMarkers, BASE_MARKER_POLL_MS, false);
 		if (SCR_PlayerController.GetLocalPlayerId() <= 0 || !SCR_MapMarkerManagerComponent.GetInstance())
 			return;
 		Faction faction = SCR_FactionManager.SGetLocalPlayerFaction();
@@ -739,7 +739,9 @@ modded class INS_IntelManager
 		array<vector> positions = {};
 		array<string> names = {};
 		array<int> kinds = {};
-		if (faction && points)
+		array<SCR_SpawnPoint> basePoints = {};
+		// The respawn menu already shows every spawn point, so base markers are left off there.
+		if (faction && points && !INF_IsDeployMapOpen())
 		{
 			string factionKey = faction.GetFactionKey();
 			foreach (SCR_SpawnPoint point : points)
@@ -767,6 +769,7 @@ modded class INS_IntelManager
 					name = "Base";
 				names.Insert(name);
 				kinds.Insert(kind);
+				basePoints.Insert(point);
 			}
 		}
 		bool changed = positions.Count() != m_aINFBasePositions.Count() || m_aINFBaseMarkers.Count() != positions.Count();
@@ -774,40 +777,104 @@ modded class INS_IntelManager
 		{
 			foreach (int index, vector current : positions)
 			{
-				if (vector.DistanceSqXZ(current, m_aINFBasePositions[index]) > 1 || names[index] != m_aINFBaseNames[index] || kinds[index] != m_aINFBaseKinds[index])
+				if (vector.DistanceSqXZ(current, m_aINFBasePositions[index]) > 1 || names[index] != m_aINFBaseNames[index] || kinds[index] != m_aINFBaseKinds[index]
+					|| basePoints[index] != m_aINFBasePoints[index])
 					changed = true;
 			}
 		}
 		if (!changed)
 			return;
 		INF_ClearLocalDebugMarkers(m_aINFBaseMarkers);
+		INF_CampServicePanel.ClearBases();
 		if (!m_aINFBaseMarkers.IsEmpty())
 			return;
 		m_aINFBasePositions.Copy(positions);
 		m_aINFBaseNames.Copy(names);
 		m_aINFBaseKinds.Copy(kinds);
+		m_aINFBasePoints.Copy(basePoints);
 		foreach (int placeIndex, vector placePos : positions)
-			INF_PlaceBaseMarker((int)placePos[0], (int)placePos[2], names[placeIndex], kinds[placeIndex]);
+			INF_PlaceBaseMarker((int)placePos[0], (int)placePos[2], names[placeIndex], kinds[placeIndex], basePoints[placeIndex]);
 		if (m_aINFBaseMarkers.Count() != positions.Count())
 		{
-			// Retry next tick if any marker failed to place.
+			// Forget the partial set so the next map open or spawn point change places them all again.
 			INF_ClearLocalDebugMarkers(m_aINFBaseMarkers);
+			INF_CampServicePanel.ClearBases();
 			m_aINFBasePositions.Clear();
 			m_aINFBaseNames.Clear();
 			m_aINFBaseKinds.Clear();
+			m_aINFBasePoints.Clear();
 		}
 	}
 
-	protected void INF_PlaceBaseMarker(int worldX, 	int worldZ, string label, int kind)
+	// Markers only matter with the normal map open, and opening it rebuilds them, so changes made
+	// while it is closed wait for that. Rebuilds once, shortly after the last change.
+	protected void INF_QueueBaseMarkers()
+	{
+		if (System.IsConsoleApp() || m_bINFMissionEnded)
+			return;
+		SCR_MapEntity mapEntity = SCR_MapEntity.GetMapInstance();
+		if (!mapEntity || !mapEntity.IsOpen() || INF_IsDeployMapOpen())
+			return;
+		GetGame().GetCallqueue().Remove(INF_RefreshBaseMarkers);
+		GetGame().GetCallqueue().CallLater(INF_RefreshBaseMarkers, BASE_MARKER_DELAY_MS, false);
+	}
+
+	protected void INF_OnBaseSpawnPointChanged(SCR_SpawnPoint point)
+	{
+		INF_QueueBaseMarkers();
+	}
+
+	protected void INF_OnBaseSpawnPointRenamed(RplId id, string name)
+	{
+		INF_QueueBaseMarkers();
+	}
+
+	protected void INF_OnBaseMapOpen(MapConfiguration config)
+	{
+		if (System.IsConsoleApp() || m_bINFMissionEnded)
+			return;
+		GetGame().GetCallqueue().Remove(INF_RefreshBaseMarkers);
+		// Leaving the respawn menu's map clean at once; the normal map gets its markers on the next frame.
+		if (config && config.MapEntityMode == EMapEntityMode.SPAWNSCREEN)
+			INF_RefreshBaseMarkers();
+		else
+			GetGame().GetCallqueue().CallLater(INF_RefreshBaseMarkers, 0, false);
+	}
+
+	protected bool INF_IsDeployMapOpen()
+	{
+		SCR_MapEntity mapEntity = SCR_MapEntity.GetMapInstance();
+		if (!mapEntity || !mapEntity.IsOpen())
+			return false;
+		MapConfiguration config = mapEntity.GetMapConfig();
+		return config && config.MapEntityMode == EMapEntityMode.SPAWNSCREEN;
+	}
+
+	protected void INF_WatchBaseSpawnPoints(bool watch)
+	{
+		SCR_SpawnPoint.Event_SpawnPointAdded.Remove(INF_OnBaseSpawnPointChanged);
+		SCR_SpawnPoint.Event_SpawnPointRemoved.Remove(INF_OnBaseSpawnPointChanged);
+		SCR_SpawnPoint.Event_SpawnPointFactionAssigned.Remove(INF_OnBaseSpawnPointChanged);
+		SCR_SpawnPoint.OnSpawnPointNameChanged.Remove(INF_OnBaseSpawnPointRenamed);
+		SCR_MapEntity.GetOnMapOpen().Remove(INF_OnBaseMapOpen);
+		if (!watch)
+			return;
+		SCR_SpawnPoint.Event_SpawnPointAdded.Insert(INF_OnBaseSpawnPointChanged);
+		SCR_SpawnPoint.Event_SpawnPointRemoved.Insert(INF_OnBaseSpawnPointChanged);
+		SCR_SpawnPoint.Event_SpawnPointFactionAssigned.Insert(INF_OnBaseSpawnPointChanged);
+		SCR_SpawnPoint.OnSpawnPointNameChanged.Insert(INF_OnBaseSpawnPointRenamed);
+		// Enabling a spawn point raises no static event; markers only matter with the map open, so open covers it.
+		SCR_MapEntity.GetOnMapOpen().Insert(INF_OnBaseMapOpen);
+	}
+
+	protected void INF_PlaceBaseMarker(int worldX, 	int worldZ, string label, int kind, SCR_SpawnPoint point)
 	{
 		SCR_MapMarkerManagerComponent markerMgr = SCR_MapMarkerManagerComponent.GetInstance();
 		if (!markerMgr)
 			return;
-			// Camps carry an arsenal (supply symbol); command posts add the signal symbol.
+			// Supplies are off, so camps show only the respawn symbol; command posts add the signal symbol.
 			EMilitarySymbolIcon icons = EMilitarySymbolIcon.RESPAWN;
-			if (kind == 1)
-				icons = icons | EMilitarySymbolIcon.SUPPLY;
-			else if (kind == 2)
+			if (kind == 2)
 				icons = icons | EMilitarySymbolIcon.SIGNAL;
 			SCR_MapMarkerBase marker = markerMgr.PrepareMilitaryMarker(EMilitarySymbolIdentity.BLUFOR, EMilitarySymbolDimension.INSTALLATION, icons);
 		if (!marker)
@@ -817,12 +884,10 @@ modded class INS_IntelManager
 		}
 		marker.SetWorldPos(worldX, worldZ);
 		marker.SetCustomText(label);
-		marker.SetMarkerOwnerID(-1);
 		marker.SetCanBeRemovedByOwner(false);
-		markerMgr.InsertStaticMarker(marker, true, false);
-		// A local insert assigns the local player as owner, which would make the marker editable and removable.
-		marker.SetMarkerOwnerID(-1);
+		markerMgr.INF_InsertLocalMarker(marker);
 		m_aINFBaseMarkers.Insert(marker);
+		INF_CampServicePanel.RegisterBase(marker, point);
 	}
 
 	protected void INF_PlaceDebugMarker(int worldX, int worldZ, string label, array<SCR_MapMarkerBase> markers, string icon)
@@ -1185,7 +1250,9 @@ modded class INS_IntelManager
 		GetGame().GetCallqueue().Remove(LoadIntelState);
 		GetGame().GetCallqueue().Remove(INF_RefreshDebugMarkers);
 		GetGame().GetCallqueue().Remove(INF_RefreshBaseMarkers);
+		INF_WatchBaseSpawnPoints(false);
 		INF_ClearLocalDebugMarkers(m_aINFBaseMarkers);
+		INF_CampServicePanel.ClearBases();
 		GetGame().GetCallqueue().Remove(BroadcastDebugMarkers);
 		GetGame().GetCallqueue().Remove(INF_UpdateCampaignObjectives);
 		m_aINFDebugSubscribers.Clear();

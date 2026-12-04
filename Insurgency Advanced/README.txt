@@ -519,6 +519,30 @@ from m_sINFPlayerFaction (other factions fall back to US with a warning). It
 steps out from the arsenal until clear of the camp's props. The stand is
 untracked and recreated after a restart. A saved camp is placed even
 if objects (such as player builds restored from the save) block its footprint.
+Base markers (secured camps, player-built bases and command posts) show only
+the NATO respawn symbol (command posts add the signal symbol); supplies are
+off, so no supply symbol. Player-built bases, whose spawn points have no name,
+are named "Base <callsign>" by the server from the same pool of unused faction
+base callsigns as "Camp <callsign>", so camps and bases never share a name until
+the pool runs out. Names are picked again after a restart. Hovering a camp or base marker shows the vanilla
+Conflict base service row (ServiceContainer.layout with BaseServiceIcons.conf,
+with the same overrides Conflict's BaseElement.layout uses) centred under the
+marker: the nine service icons, lit for services built and finished
+within 160m of its spawn point (vehicle depots, field hospital, antenna, fuel,
+helipad and so on). Only real service buildings count: arsenal boxes (ammo,
+medical, repair) are services to vanilla but are ignored, so a loose medical box
+does not light the field hospital and the armory icon (whose only vanilla
+building is an ammo box) stays grey, except at camps: a camp always shows its
+armory (its arsenal) and, when m_iINFCampService is 0, the light vehicle depot
+(its vehicle stand). The server counts services as they come online or are
+removed (a modded SCR_ServicePointComponent; no polling) and replicates a
+bitmask on each spawn point. The panel's task and supply rows are hidden.
+Base markers are built when the normal map opens, and while it is open they
+rebuild about half a second after a spawn point is added, removed, renamed or
+changes faction; there is no timed poll and nothing runs with the map closed.
+They are left off the respawn menu's map, which already shows every spawn point;
+hovering a base spawn point there shows the same service row under its icon.
+The hover row follows the marker while the map pans or zooms.
 Counterattack defeat requires the complete materialized attacker roster to be
 killed or captured. Unconscious attackers still count until secured or dead.
 The director retains participant records across group removal, holds group

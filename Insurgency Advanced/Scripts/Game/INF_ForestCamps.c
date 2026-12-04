@@ -6,6 +6,35 @@ modded class SCR_Faction
 	}
 }
 
+// Base callsigns shared by secured camps and player-built bases, so no two get the same name until the list runs out.
+class INF_BaseNames
+{
+	protected static ref array<int> s_aUsed;
+
+	// A random unused callsign of the faction, or empty when the faction has none.
+	static string NextCallsign(Faction faction)
+	{
+		SCR_Faction scrFaction = SCR_Faction.Cast(faction);
+		if (!scrFaction)
+			return string.Empty;
+		int count = scrFaction.INF_GetBaseCallsignCount();
+		if (count <= 0)
+			return string.Empty;
+		if (!s_aUsed)
+			s_aUsed = {};
+		if (s_aUsed.Count() >= count)
+			s_aUsed.Clear();
+		int index = Math.RandomInt(0, count);
+		while (s_aUsed.Contains(index))
+			index = Math.RandomInt(0, count);
+		SCR_MilitaryBaseCallsign callsign = scrFaction.GetBaseCallsignByIndex(index);
+		if (!callsign)
+			return string.Empty;
+		s_aUsed.Insert(index);
+		return WidgetManager.Translate(callsign.GetCallsignShort());
+	}
+}
+
 class INF_ForestCampSite
 {
 	string m_Key;
@@ -129,6 +158,26 @@ class INF_ForestCamps
 	static const float OWN_CACHE_RADIUS = 3;
 	protected static bool s_bIgnoreOwnCache;
 	protected static vector s_vOwnCache;
+	// Server-side camp composition roots, and whether one is being spawned right now (its children initialise inside the spawn).
+	protected static ref array<IEntity> s_aCampRoots;
+	protected static bool s_bSpawningCamp;
+
+	protected static array<IEntity> CampRoots()
+	{
+		if (!s_aCampRoots)
+			s_aCampRoots = {};
+		return s_aCampRoots;
+	}
+
+	// True for anything inside a camp composition placed by the camp system; false for player-built or GM compositions.
+	static bool IsCampEntity(IEntity entity)
+	{
+		if (!entity)
+			return false;
+		if (s_bSpawningCamp)
+			return true;
+		return s_aCampRoots && s_aCampRoots.Contains(entity.GetRootParent());
+	}
 	static const float MIN_SPACING = 450;
 	static const int SEARCH_BUDGET_MS = 10;
 	static const int POOL_BUDGET_MS = 3;
@@ -139,8 +188,6 @@ class INF_ForestCamps
 	protected ref array<string> m_Keys = {};
 	protected ref array<vector> m_aKeyCenters = {};
 	protected ref array<ref INF_ForestCampSite> m_Sites = {};
-	protected ref array<int> m_UsedCallsigns = {};
-	protected int m_iCallsignCount = -1;
 	protected ref array<vector> m_Buildings = {};
 	protected ref array<float> m_aBuildingClearSq = {};
 	protected int m_PublishedBuildings;
@@ -883,13 +930,18 @@ class INF_ForestCamps
 			Print("[INF_ForestCamps] Cannot load configured camp composition: " + site.m_Composition, LogLevel.ERROR);
 			return false;
 		}
+		// Our BuildableComposition_Base override puts INF_CampOwnershipComponent on every buildable composition,
+		// so a camp is recognised by being one of these roots, not by that component.
+		s_bSpawningCamp = true;
 		IEntity prop = INF_Spawn.Prefab(resource, site.m_Position, site.m_Yaw);
+		s_bSpawningCamp = false;
 		if (!prop)
 		{
 			Print("[INF_ForestCamps] Camp composition spawn failed.", LogLevel.ERROR);
 			return false;
 		}
 		site.m_Props.Insert(prop);
+		CampRoots().Insert(prop);
 		if (!PrepareComposition(prop))
 		{
 			Cleanup(site);
@@ -988,29 +1040,12 @@ class INF_ForestCamps
 		}
 	}
 
-	// "Camp <callsign>" using a random unused base callsign index of the capturing faction; falls back to a number.
+	// "Camp <callsign>" using a random unused base callsign of the capturing faction; falls back to a number.
 	protected string GetCampName(Faction faction, INF_ForestCampSite site)
 	{
-		SCR_Faction scrFaction = SCR_Faction.Cast(faction);
-		if (scrFaction)
-		{
-			if (m_iCallsignCount < 0)
-				m_iCallsignCount = scrFaction.INF_GetBaseCallsignCount();
-			if (m_iCallsignCount > 0)
-			{
-				if (m_UsedCallsigns.Count() >= m_iCallsignCount)
-					m_UsedCallsigns.Clear();
-				int index = Math.RandomInt(0, m_iCallsignCount);
-				while (m_UsedCallsigns.Contains(index))
-					index = Math.RandomInt(0, m_iCallsignCount);
-				SCR_MilitaryBaseCallsign callsign = scrFaction.GetBaseCallsignByIndex(index);
-				if (callsign)
-				{
-					m_UsedCallsigns.Insert(index);
-					return "Camp " + WidgetManager.Translate(callsign.GetCallsignShort());
-				}
-			}
-		}
+		string callsign = INF_BaseNames.NextCallsign(faction);
+		if (!callsign.IsEmpty())
+			return "Camp " + callsign;
 		return "Camp " + (Math.Max(m_Sites.Find(site), 0) + 1);
 	}
 
@@ -1171,6 +1206,7 @@ class INF_ForestCamps
 		site.m_Service = null;
 		foreach (IEntity prop : site.m_Props)
 		{
+			CampRoots().RemoveItem(prop);
 			if (prop)
 				SCR_EntityHelper.DeleteEntityAndChildren(prop);
 		}
