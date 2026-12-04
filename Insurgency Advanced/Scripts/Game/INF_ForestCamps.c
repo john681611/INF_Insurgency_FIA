@@ -112,8 +112,18 @@ class INF_ForestCamps
 {
 	static const int MAX_CAMPS = 20;
 	static const ResourceName SERVICE_PREFAB = "{5753634EAFFBA2F6}Prefabs/Props/Military/Compositions/US/VehicleService_US.et";
-	static const float SERVICE_OFFSET = 2;
+	// The stand's own faction affiliation decides who may build, so use the variant matching the player faction.
+	static const ResourceName BUILD_SERVICE_US = "{7649AC4689618998}Prefabs/Props/Military/Compositions/US/BuildingService_US.et";
+	static const ResourceName BUILD_SERVICE_USSR = "{473DB1C66CAD5088}Prefabs/Props/Military/Compositions/USSR/BuildingService_USSR.et";
+	static const ResourceName BUILD_SERVICE_FIA = "{57B4984773FCAFB1}Prefabs/Props/Military/Compositions/FIA/BuildingService_FIA.et";
+	static ref array<float> SERVICE_OFFSETS = {2.0};
+	// The building table is wider, so it steps outwards from the arsenal until it clears the composition's props.
+	static ref array<float> BUILD_SERVICE_OFFSETS = {2.5, 3.0, 4.0, 5.0, 6.0};
+	static const float STAND_CLEAR_RADIUS = 1.2;
+	static const float STAND_CLEAR_HEIGHT = 1.5;
 	static const int SERVICE_CHECK_MS = 30000;
+	protected ref INF_LoopTimer m_ServiceTimer = new INF_LoopTimer();
+	protected bool m_bServicesPending;
 	protected static string s_sLastBlocker;
 	// A saved reward cache is restored before the cache registry knows it, so the camp's own cache would otherwise block its footprint.
 	static const float OWN_CACHE_RADIUS = 3;
@@ -1055,13 +1065,14 @@ class INF_ForestCamps
 		}
 		site.m_Friendly = true;
 		SpawnService(site);
-		GetGame().GetCallqueue().Remove(MaintainServices);
-		GetGame().GetCallqueue().CallLater(MaintainServices, SERVICE_CHECK_MS, true);
+		m_bServicesPending = true;
+		m_ServiceTimer.Reschedule(GetGame().GetWorld().GetWorldTime(), SERVICE_CHECK_MS);
 		Print("[INF_ForestCamps] Permanent camp now belongs to " + faction.GetFactionKey() + " with spawning enabled: " + site.m_Key);
 		return true;
 	}
 
-	// Vehicle service station beside the arsenal, facing the camp centre. Not persisted itself: the captured camp is, and recreates it.
+	// One stand beside the arsenal, facing the camp centre: a vehicle service, or a building service when the patrol
+	// manager's m_iINFCampService selects construction. Not persisted itself: the captured camp is, and recreates it.
 	protected void SpawnService(INF_ForestCampSite site)
 	{
 		if (site.m_Service || !site.m_Friendly)
@@ -1075,28 +1086,67 @@ class INF_ForestCamps
 		}
 		if (!search)
 			return;
-		Resource resource = Resource.Load(SERVICE_PREFAB);
-		if (!resource || !resource.IsValid())
-		{
-			Print("[INF_ForestCamps] Cannot load camp vehicle service prefab: " + SERVICE_PREFAB, LogLevel.ERROR);
-			return;
-		}
-		vector arsenalTransform[4];
-		search.GetOwner().GetWorldTransform(arsenalTransform);
-		vector position = arsenalTransform[3] + arsenalTransform[0] * SERVICE_OFFSET;
-		position[1] = GetGame().GetWorld().GetSurfaceY(position[0], position[2]);
-		vector inward = site.m_Position - position;
-		IEntity service = INF_Spawn.Prefab(resource, position, inward.ToYaw());
-		if (!service)
-		{
-			Print("[INF_ForestCamps] Camp vehicle service spawn failed: " + site.m_Key, LogLevel.ERROR);
-			return;
-		}
-		INF_Persistence.Untrack(service);
-		site.m_Service = service;
+		if (m_Manager.INF_UsesCampConstruction())
+			site.m_Service = SpawnStand(site, search.GetOwner(), GetBuildServicePrefab(), BUILD_SERVICE_OFFSETS);
+		else
+			site.m_Service = SpawnStand(site, search.GetOwner(), SERVICE_PREFAB, SERVICE_OFFSETS);
 	}
 
-	// Retries only while a friendly camp still lacks its service station, then stops.
+	protected ResourceName GetBuildServicePrefab()
+	{
+		Faction faction = m_Manager.INF_GetPlayerFaction();
+		string key;
+		if (faction)
+			key = faction.GetFactionKey();
+		if (key == "USSR")
+			return BUILD_SERVICE_USSR;
+		if (key == "FIA")
+			return BUILD_SERVICE_FIA;
+		if (key != "US")
+			Print("[INF_ForestCamps] No building service for player faction " + key + "; using the US one, which only US players can open.", LogLevel.WARNING);
+		return BUILD_SERVICE_US;
+	}
+
+	// Offsets run along the arsenal's side axis; with several, the first spot clear of camp props wins, else the last.
+	protected IEntity SpawnStand(INF_ForestCampSite site, IEntity arsenal, ResourceName prefab, array<float> offsets)
+	{
+		Resource resource = Resource.Load(prefab);
+		if (!resource || !resource.IsValid())
+		{
+			Print("[INF_ForestCamps] Cannot load camp service prefab: " + prefab, LogLevel.ERROR);
+			return null;
+		}
+		vector arsenalTransform[4];
+		arsenal.GetWorldTransform(arsenalTransform);
+		vector position;
+		foreach (int i, float offset : offsets)
+		{
+			position = arsenalTransform[3] + arsenalTransform[0] * offset;
+			position[1] = GetGame().GetWorld().GetSurfaceY(position[0], position[2]);
+			if (offsets.Count() == 1 || ClearVolume(position, STAND_CLEAR_RADIUS, STAND_CLEAR_HEIGHT, null, true))
+				break;
+			if (i == offsets.Count() - 1)
+				Print("[INF_ForestCamps] No clear spot for camp service " + prefab + " at " + site.m_Key + " (" + s_sLastBlocker + "); using the farthest.", LogLevel.WARNING);
+		}
+		vector inward = site.m_Position - position;
+		IEntity stand = INF_Spawn.Prefab(resource, position, inward.ToYaw());
+		if (!stand)
+		{
+			Print("[INF_ForestCamps] Camp service spawn failed (" + prefab + "): " + site.m_Key, LogLevel.ERROR);
+			return null;
+		}
+		INF_Persistence.Untrack(stand);
+		return stand;
+	}
+
+	// Zone-loop step: retries every SERVICE_CHECK_MS only while a friendly camp still lacks its service station.
+	void StepServices(float now)
+	{
+		if (m_Stopped || !m_bServicesPending || !m_ServiceTimer.Due(now, SERVICE_CHECK_MS))
+			return;
+		MaintainServices();
+	}
+
 	protected void MaintainServices()
 	{
 		if (m_Stopped)
@@ -1111,7 +1161,7 @@ class INF_ForestCamps
 				missing = true;
 		}
 		if (!missing)
-			GetGame().GetCallqueue().Remove(MaintainServices);
+			m_bServicesPending = false;
 	}
 
 	static void Cleanup(INF_ForestCampSite site)

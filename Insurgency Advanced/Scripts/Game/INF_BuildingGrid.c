@@ -10,6 +10,8 @@ modded class INS_MissionParams
 	string m_sINFPlayerFaction;
 	[Attribute("-1", UIWidgets.EditBox, "Camp footprint half-width in metres (3 to 24).", category: "Forest Camps")]
 	float m_fINFCampFootprintRadius = -1;
+	[Attribute("-1", UIWidgets.EditBox, "Secured camp stand: 0 = vehicle service, 1 = building service (construction).", category: "Forest Camps")]
+	int m_iINFCampService = -1;
 	[Attribute("-1", UIWidgets.EditBox, "Site strength multiplier (1 to 4).", category: "Grid Zones")]
 	int m_iINFSiteStrengthMultiplier = -1;
 	[Attribute("-1", UIWidgets.EditBox, "Counterattack chance percent (0 to 100).", category: "Grid Zones")]
@@ -546,7 +548,14 @@ modded class INS_AmbientPatrolManager
 	protected string m_sINFPlayerFaction = "US";
 	[Attribute("9", UIWidgets.Slider, "Camp footprint half-width in metres. Set this to cover the selected composition, including its children. Mission-start setting; recovered sites must also pass this footprint.", "3 24 1", category: "Forest Camps")]
 	protected float m_fINFCampFootprintRadius;
+	[Attribute("1", UIWidgets.Slider, "Stand placed beside the arsenal of a secured camp: 0 = vehicle service (spawn vehicles), 1 = building service (construct a base, which can itself provide vehicles).", "0 1 1", category: "Forest Camps")]
+	protected int m_iINFCampService = 1;
 	protected int m_iINFCampCount = 7;
+
+	bool INF_UsesCampConstruction()
+	{
+		return m_iINFCampService == 1;
+	}
 	protected ref INF_ActivationPolicy m_INFDecisionPolicy;
 	protected float m_fINFNextProximityAt;
 	protected bool m_bINFPatrolStopped;
@@ -698,6 +707,7 @@ modded class INS_AmbientPatrolManager
 		if (!params.m_sINFPlayerFaction.IsEmpty())
 			m_sINFPlayerFaction = params.m_sINFPlayerFaction;
 		INF_HeaderSettings.Float(params.m_fINFCampFootprintRadius, 3, 24, "m_fINFCampFootprintRadius", m_fINFCampFootprintRadius);
+		INF_HeaderSettings.Int(params.m_iINFCampService, 0, 1, "m_iINFCampService", m_iINFCampService);
 		INF_HeaderSettings.Int(params.m_iINFSiteStrengthMultiplier, 1, 4, "m_iINFSiteStrengthMultiplier", m_iINFSiteStrengthMultiplier);
 		INF_HeaderSettings.Int(params.m_iINFMortarChance, 0, 100, "m_iINFMortarChance", m_iINFMortarChance);
 		INF_HeaderSettings.Int(params.m_iINFMortarLimit, 0, 4, "m_iINFMortarLimit", m_iINFMortarLimit);

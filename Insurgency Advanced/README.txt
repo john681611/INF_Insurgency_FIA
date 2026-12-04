@@ -372,6 +372,7 @@ the range log an error and keep the game mode value. Complete default header:
       "m_iINFTerrainIndexRevision": -1,
       "m_sINFPlayerFaction": "",
       "m_fINFCampFootprintRadius": -1,
+      "m_iINFCampService": -1,
       "m_iINFSiteStrengthMultiplier": -1,
       "m_iINFCounterAttackChance": -1,
       "m_iINFMortarChance": -1,
@@ -394,6 +395,7 @@ the range log an error and keep the game mode value. Complete default header:
 Game mode defaults and ranges when left at -1:
   m_iINFTerrainIndexRevision    1      1 or more
   m_fINFCampFootprintRadius     9      3-24 metres
+  m_iINFCampService             1      0 = vehicle service, 1 = building service (construction)
   m_iINFSiteStrengthMultiplier  2      1-4
   m_iINFCounterAttackChance     10     0-100 percent
   m_iINFMortarChance            5      0-100 percent
@@ -485,6 +487,14 @@ Camp spawn points stay enabled for their composition's faction while hostile,
 including during an orange/pending counterattack. Players of that faction can
 deploy there subject to native deployment restrictions. Permanently securing
 the camp transfers spawning to the configured main player faction.
+A secured camp gets one vanilla stand beside its arsenal, chosen by
+m_iINFCampService: 0 = vehicle service, 1 (default) = building service
+(free-roam base building, which can itself build vehicle depots). The building
+stand only opens for its own faction, so the US, USSR or FIA variant is chosen
+from m_sINFPlayerFaction (other factions fall back to US with a warning). It
+steps out from the arsenal until clear of the camp's props. The stand is
+untracked and recreated after a restart. A saved camp is placed even
+if objects (such as player builds restored from the save) block its footprint.
 Counterattack defeat requires the complete materialized attacker roster to be
 killed or captured. Unconscious attackers still count until secured or dead.
 The director retains participant records across group removal, holds group
