@@ -254,7 +254,7 @@ capture holds, wave monitoring, attack retry limits and cooldowns are unchanged.
 Pending attacks use demand-driven five-second retries and lazy target records;
 new targets inherit regional cooldowns from actual previous launches.
 Objectives update through coalesced readiness/credit/cache/setting events.
-There is no periodic full objective recount after readiness. Missing task-system
+The only periodic recount is the objective sense check (below). Missing task-system
 dependencies retry at five seconds; JIP receives existing shared tasks.
 Territory markers are created once and only dirty state keys are updated.
 Distant markers stay visible without polling; yellow cancellation and orange/
@@ -281,6 +281,24 @@ Offline efficiency tests check operation counts and lifecycle/source contracts;
 actual timing and multiplayer relevance still require engine profiling.
 
 Validation
+Zone-loop timing: every timed step on the shared zone loop (patrol proximity,
+counterattack step and monitor, camp service stands, captured prisoners and the
+objective sense check) gates on an INF_LoopTimer due time instead of its own
+timer, so each costs one compare per tick and all of it pauses while the loop
+sleeps (no players connected). Only prisoners keep the loop awake, and only while
+players are online.
+Objective sense check: every m_iINFSenseCheckMinutes (default 5, 0 = off) the
+server compares the cache, camp and officer objectives with the world. A live
+cache that vanished, moved over 5 m or sank is respawned in place with its intel
+and hints; a cache destroyed without credit is respawned intact. A camp missing
+its composition or arsenal is rebuilt (and handed back if secured); a secured
+camp never handed over is handed over. Saved officers whose zone is gone or
+secured, or who are dead or captured, are dropped; officer zone flags follow the
+save. Drifted destroyed counts and stale task counts are corrected at once.
+Anything that spawns, deletes or hands over is repaired only when seen on two
+passes 30 s apart, at most three times per fault per session, then only logged.
+All findings log with [INF_SenseCheck]; players are not told. See
+SENSE_CHECK_PLAN.md for the full check list and a manual test plan.
 From this addon:
   python -B -m unittest discover -s .\Tests -p "validate_*.py"
 The Everon addon has separate scenario/dependency integration tests.
@@ -389,7 +407,8 @@ the range log an error and keep the game mode value. Complete default header:
       "m_iINFRequireCamps": -1,
       "m_iINFRequireZones": -1,
       "m_iINFRequireOfficers": -1,
-      "m_iINFCacheObjective": -1
+      "m_iINFCacheObjective": -1,
+      "m_iINFSenseCheckMinutes": -1
     }
   }
 Game mode defaults and ranges when left at -1:
@@ -417,6 +436,7 @@ Game mode defaults and ranges when left at -1:
 Compositions (camp, mortar) default to the game mode's USSR prefabs.
 Defence compositions and debug toggles remain game mode only.
 Recovered missions preserve their saved camp/cache roster, even if a new count
+  m_iINFSenseCheckMinutes       5      0-60 minutes between objective sense checks (0 = off)
 is configured; a smaller number never silently removes saved cache objectives.
 Fresh selections prefer woodland interiors before falling back to forest edges.
 An interior has at least 8 trees in its 100m cell and in at least 6 of its 8

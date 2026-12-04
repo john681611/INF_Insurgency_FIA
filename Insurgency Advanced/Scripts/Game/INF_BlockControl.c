@@ -540,6 +540,28 @@ class INF_ActivationPolicy
 	}
 }
 
+// The shared timing gate for work run from the zone loop: each step keeps one of these instead of its own timer or
+// timestamp field, so it costs one compare per tick and pauses while the loop sleeps.
+class INF_LoopTimer
+{
+	protected float m_fDueAt;
+
+	// True when the step is due; the next run is then intervalMS from now.
+	bool Due(float now, float intervalMS)
+	{
+		if (now < m_fDueAt)
+			return false;
+		m_fDueAt = now + intervalMS;
+		return true;
+	}
+
+	// Moves the next run to delayMS from now, earlier or later than the interval.
+	void Reschedule(float now, float delayMS)
+	{
+		m_fDueAt = now + delayMS;
+	}
+}
+
 class INF_BlockRules
 {
 	static const int MAX_BLOCKS = 20;

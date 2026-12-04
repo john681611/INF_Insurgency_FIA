@@ -21,6 +21,25 @@ class INF_Officers
 	// A reserved officer slot that nobody claims (the squad failed to spawn him) is dropped after this long.
 	static const float PENDING_MS = 60000;
 	protected static ref array<ref INF_PendingOfficer> s_aPending;
+	// Live officers by zone key, so the sense check can see a dead or captured officer whose zone is still saved.
+	protected static ref map<string, IEntity> s_mTracked;
+
+	protected static map<string, IEntity> TrackedMap()
+	{
+		if (!s_mTracked)
+			s_mTracked = new map<string, IEntity>();
+		return s_mTracked;
+	}
+
+	static void Track(string key, IEntity officer)
+	{
+		TrackedMap().Set(key, officer);
+	}
+
+	static IEntity Tracked(string key)
+	{
+		return TrackedMap().Get(key);
+	}
 
 	protected static array<ref INF_PendingOfficer> Pending()
 	{
@@ -182,6 +201,7 @@ class INF_Officers
 	// Killed or captured: the officer is gone for good and his zone no longer gets the boosts.
 	static void Down(string key)
 	{
+		TrackedMap().Remove(key);
 		INS_AmbientPatrolManager patrols = INF_ZoneEditorContext.Grid(GetGame().GetGameMode());
 		if (patrols && patrols.INF_GetZoneStates())
 			patrols.INF_GetZoneStates().OfficerDown(key);

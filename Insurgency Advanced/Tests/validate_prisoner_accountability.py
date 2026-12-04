@@ -50,7 +50,7 @@ class PrisonerAccountability(unittest.TestCase):
         callback = SOURCE.split("protected void OnCapturedDamage(", 1)[1].split("protected void Respond(", 1)[0]
         self.assertIn("|| m_bDeathSeen)", callback)
         self.assertLess(callback.index("|| m_bDeathSeen)"), callback.index("m_bDeathSeen = true"))
-        maintain = SOURCE.split("protected void MaintainRestraints(", 1)[1].split("DropCarriedWeapons();", 1)[0]
+        maintain = SOURCE.split("protected int Upkeep(", 1)[1].split("DropCarriedWeapons();", 1)[0]
         self.assertIn("m_bDeathSeen = true", maintain)
 
     def test_native_damage_context_is_bound_only_after_capture_and_unbound_on_delete(self):

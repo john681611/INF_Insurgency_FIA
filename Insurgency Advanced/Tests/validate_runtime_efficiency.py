@@ -394,7 +394,7 @@ class RuntimeEfficiency(unittest.TestCase):
         target = method_body(GRID, "protected INS_CounterAttackZone INF_GetGridTarget(")
         self.assertIn("previous.m_fINFLastLaunchAt >= 0", target)
         self.assertIn("previous.m_fINFLastLaunchAt + m_fZoneCooldown * 1000", target)
-        self.assertIn("m_fINFNextAttackStepAt = now + 5000", GRID)
+        self.assertIn("m_INFAttackStepTimer.Due(now, 5000)", GRID)
         self.assertNotIn("CallLater(CounterAttackTick", GRID)
         self.assertNotIn("CallLater(MonitorTick", GRID)
         self.assertIn("member.m_fNoPlayerTimer += elapsed", GRID)

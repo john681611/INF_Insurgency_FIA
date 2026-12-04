@@ -301,6 +301,59 @@ class INF_ZoneStateSystem
 		return m_Persistence.OfficerCount();
 	}
 
+	void CollectOfficerKeys(array<string> keys)
+	{
+		m_Persistence.CollectOfficers(keys);
+	}
+
+	bool IsOfficerKey(string key)
+	{
+		return m_Persistence.IsOfficer(key);
+	}
+
+	// Brings a zone's officer flag and post back in line with the saved officer set.
+	void RepairOfficerFlag(INS_AmbientPatrolZoneState state, bool officer)
+	{
+		state.m_bINFOfficer = officer;
+		if (!officer)
+			state.m_INFOfficerPost = null;
+		else if (!state.m_INFOfficerPost)
+			state.m_INFOfficerPost = INF_Officers.CreatePost(state);
+		NotifyChanged(state, true);
+	}
+
+	array<ref INF_ZoneCacheSite> GetCaches()
+	{
+		return m_Caches;
+	}
+
+	int CampCount()
+	{
+		return m_Camps.Count();
+	}
+
+	void ReplaceCache(vector position, IEntity entity)
+	{
+		foreach (INF_ZoneCacheSite cache : m_Caches)
+		{
+			if (cache.m_Position == position)
+				cache.m_Entity = entity;
+		}
+	}
+
+	// Returns true when the zone registry disagreed with the intel flag and was corrected.
+	bool SyncCacheDestroyed(vector position, bool destroyed)
+	{
+		foreach (INF_ZoneCacheSite cache : m_Caches)
+		{
+			if (cache.m_Position != position || cache.m_Destroyed == destroyed)
+				continue;
+			cache.m_Destroyed = destroyed;
+			return true;
+		}
+		return false;
+	}
+
 	void Start(IEntity owner)
 	{
 		if (!Replication.IsServer())
@@ -331,6 +384,9 @@ class INF_ZoneStateSystem
 			keepAlive = true;
 		INS_CounterAttackManager attacks = INS_CounterAttackManager.Cast(m_Owner.FindComponent(INS_CounterAttackManager));
 		if (attacks && attacks.INF_StepAttacks())
+			keepAlive = true;
+		// Upkeep keeps the loop awake only for prisoners while players are on; the sense check never does.
+		if (patrols && patrols.INF_StepUpkeep())
 			keepAlive = true;
 		if (keepAlive)
 			WakeLoop();

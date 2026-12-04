@@ -74,7 +74,7 @@ class Prisoners(unittest.TestCase):
                           "now - m_fDistantSince >= m_fCleanupDelay",
                           "now >= m_fCleanupGraceUntil", "INF_BlockRules.IsConcealed"):
             self.assertIn(condition, cleanup)
-        maintain = method_body(SOURCE, "void MaintainRestraints(")
+        maintain = method_body(SOURCE, "protected int Upkeep(")
         self.assertIn("if (INF_CanCleanup())", maintain)
         self.assertIn("DeleteEntityAndChildren(GetOwner())", maintain)
         preserve = method_body(SOURCE, "static bool INF_Preserve(")
@@ -142,7 +142,7 @@ class Prisoners(unittest.TestCase):
         capture = method(SOURCE, "void Capture(", "void Question(")
         self.assertLess(capture.index("m_bCaptured = true"), capture.index("DropCarriedWeapons()"))
         self.assertLess(capture.index("DropCarriedWeapons()"), capture.index("ApplyRestraints()"))
-        tick = method(SOURCE, "void MaintainRestraints(", "void WarnHandling(")
+        tick = method(SOURCE, "protected int Upkeep(", "void WarnHandling(")
         self.assertIn("DropCarriedWeapons()", tick)
 
     def test_standing_and_loiter_wait_for_conscious_disarmed_prisoner(self):
@@ -209,7 +209,7 @@ class Prisoners(unittest.TestCase):
                              == (True, True, True, False, False))
 
     def test_restraint_is_neutral_immobile_noncombatant_without_free_healing(self):
-        apply = method(SOURCE, "void ApplyRestraints(", "void MaintainRestraints(")
+        apply = method(SOURCE, "void ApplyRestraints(", "void StartUpkeep(")
         for call in ("SetWeaponRaised(false)", "SetDisableWeaponControls(true)",
                      "SetDisableMovementControls(true)", "DeactivateAI()",
                      'GetFactionByKey("CIV")', "SetAffiliatedFaction(civilian)"):
@@ -225,7 +225,12 @@ class Prisoners(unittest.TestCase):
         self.assertIn("control.GetControlAIAgent()", capture)
         self.assertIn("agent.GetParentGroup()", capture)
         self.assertIn("Replication.BumpMe()", capture)
-        self.assertIn("CallLater(MaintainRestraints, 1000, false)", capture)
+        self.assertIn("StartUpkeep()", capture)
+        upkeep = method_body(SOURCE, "protected void StartUpkeep(")
+        # Capture is grid-only, so prisoners are always stepped by the zone loop: no per-prisoner timer.
+        self.assertIn("s_aUpkeep.Insert(this)", upkeep)
+        self.assertNotIn("CallLater", upkeep)
+        self.assertIn("WakeLoop()", upkeep)
         collector = method(RULES, "static void CollectLiving(", "static bool HasMembers(")
         self.assertIn("prisoner && prisoner.IsCaptured()", collector)
         self.assertIn("continue;", collector.split("prisoner.IsCaptured()", 1)[1])
@@ -337,11 +342,12 @@ class Prisoners(unittest.TestCase):
         init = method(SOURCE, "override void EOnInit(", "override void OnDelete(")
         self.assertIn("if (m_bCaptured)", init)
         self.assertIn("ApplyRestraints()", init)
-        self.assertEqual(SOURCE.count("Remove(MaintainRestraints)"), 1)
-        maintenance = method(SOURCE, "void MaintainRestraints(", "void OnCapturedChanged(")
+        self.assertNotIn("MaintainRestraints", SOURCE)
+        self.assertIn("s_aUpkeep.RemoveItem(this)", method(SOURCE, "override void OnDelete(", "class INF_CaptureAIAction"))
+        maintenance = method(SOURCE, "protected int Upkeep(", "void OnCapturedChanged(")
         self.assertIn("ECharacterLifeState.DEAD", maintenance)
-        self.assertIn("ApplyRestraints()", method(SOURCE, "void MaintainRestraints(", "void WarnHandling("))
-        self.assertIn("CallLater(MaintainRestraints, interval, false)", maintenance)
+        self.assertIn("ApplyRestraints()", method(SOURCE, "protected int Upkeep(", "void WarnHandling("))
+        self.assertIn("m_UpkeepTimer.Reschedule(now, interval)", method(SOURCE, "protected bool StepUpkeep(", "protected int Upkeep("))
 
     def test_reliable_dialogue_only_goes_to_questioning_player(self):
         response = method(CONTROLLER, "void INF_SendPrisonerResponse(", "protected int m_iINFDebugMarkerLayers")

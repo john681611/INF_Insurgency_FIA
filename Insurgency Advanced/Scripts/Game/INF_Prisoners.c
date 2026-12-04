@@ -120,6 +120,8 @@ class INF_PrisonerComponent : ScriptComponent
 	protected ref INS_AmbientVehicleAgent m_CleanupVehicle;
 	protected float m_fCleanupGraceUntil;
 	protected float m_fNextCleanupCheck;
+	protected ref INF_LoopTimer m_UpkeepTimer = new INF_LoopTimer();
+	protected static ref array<INF_PrisonerComponent> s_aUpkeep;
 
 	void INF_SetVehicleGraceSource(INS_AmbientVehicleAgent vehicle)
 	{
@@ -232,6 +234,7 @@ class INF_PrisonerComponent : ScriptComponent
 			return;
 		m_bOfficer = true;
 		m_sOfficerKey = key;
+		INF_Officers.Track(key, GetOwner());
 		Replication.BumpMe();
 		m_DamageManager = SCR_CharacterDamageManagerComponent.Cast(GetOwner().FindComponent(SCR_CharacterDamageManagerComponent));
 		if (m_DamageManager)
@@ -355,7 +358,7 @@ class INF_PrisonerComponent : ScriptComponent
 		if (group)
 			group.RemoveAgent(agent);
 		Replication.BumpMe();
-		GetGame().GetCallqueue().CallLater(MaintainRestraints, 1000, false);
+		StartUpkeep();
 		Respond(user, "Prisoner secured. Stop their bleeding and treat their wounds; they must be conscious before questioning.");
 	}
 
@@ -508,7 +511,52 @@ class INF_PrisonerComponent : ScriptComponent
 		}
 	}
 
-	protected void MaintainRestraints()
+	// Captured prisoners are kept up from the zone loop; capture is only possible in grid missions (IsUsableBy).
+	protected void StartUpkeep()
+	{
+		INS_AmbientPatrolManager patrols = INF_ZoneEditorContext.Grid(GetGame().GetGameMode());
+		if (!patrols || !patrols.INF_GetZoneStates())
+		{
+			Print("[INF_Prisoners] Zone loop unavailable; the prisoner's restraints will not be maintained.", LogLevel.ERROR);
+			return;
+		}
+		if (!s_aUpkeep)
+			s_aUpkeep = {};
+		if (!s_aUpkeep.Contains(this))
+			s_aUpkeep.Insert(this);
+		m_UpkeepTimer.Reschedule(GetGame().GetWorld().GetWorldTime(), 1000);
+		patrols.INF_GetZoneStates().WakeLoop();
+	}
+
+	// Zone-loop step for every captured prisoner. True while any remain.
+	static bool StepAll(float now)
+	{
+		if (!s_aUpkeep)
+			return false;
+		// A cleanup deletes the prisoner, and OnDelete edits the list, so step a copy and remove by item.
+		array<INF_PrisonerComponent> prisoners = {};
+		prisoners.Copy(s_aUpkeep);
+		foreach (INF_PrisonerComponent prisoner : prisoners)
+		{
+			if (!prisoner || !prisoner.StepUpkeep(now))
+				s_aUpkeep.RemoveItem(prisoner);
+		}
+		return !s_aUpkeep.IsEmpty();
+	}
+
+	protected bool StepUpkeep(float now)
+	{
+		if (!m_UpkeepTimer.Due(now, 1000))
+			return true;
+		int interval = Upkeep();
+		if (interval <= 0)
+			return false;
+		m_UpkeepTimer.Reschedule(now, interval);
+		return true;
+	}
+
+	// One upkeep pass; returns the delay before the next one, or 0 once the prisoner is dead or cleaned up.
+	protected int Upkeep()
 	{
 		ChimeraCharacter target = ChimeraCharacter.Cast(GetOwner());
 		CharacterControllerComponent controller;
@@ -518,7 +566,7 @@ class INF_PrisonerComponent : ScriptComponent
 		{
 			m_bDeathSeen = true;
 			StopPrisonerLoiter(controller);
-			return;
+			return 0;
 		}
 		DropCarriedWeapons();
 		ApplyRestraints();
@@ -530,15 +578,14 @@ class INF_PrisonerComponent : ScriptComponent
 			if (INF_CanCleanup())
 			{
 				SCR_EntityHelper.DeleteEntityAndChildren(GetOwner());
-				return;
+				return 0;
 			}
 		}
-		// Restraints are re-applied each tick; poll quickly only until the loiter pose holds.
+		// Restraints are re-applied each pass; poll quickly only until the loiter pose holds.
 		SCR_CharacterControllerComponent character = SCR_CharacterControllerComponent.Cast(controller);
-		int interval = 1000;
 		if (m_bWeaponsDropped && character && character.IsLoitering())
-			interval = 10000;
-		GetGame().GetCallqueue().CallLater(MaintainRestraints, interval, false);
+			return 10000;
+		return 1000;
 	}
 
 	protected void WarnHandling(string message)
@@ -786,8 +833,8 @@ class INF_PrisonerComponent : ScriptComponent
 			m_DamageManager.GetOnDamage().Remove(OnCapturedDamage);
 			m_DamageManager.GetOnDamage().Remove(OnOfficerDamage);
 		}
-		if (GetGame())
-			GetGame().GetCallqueue().Remove(MaintainRestraints);
+		if (s_aUpkeep)
+			s_aUpkeep.RemoveItem(this);
 	}
 }
 

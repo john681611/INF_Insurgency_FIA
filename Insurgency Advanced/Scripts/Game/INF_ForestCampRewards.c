@@ -591,6 +591,16 @@ modded class INS_CacheSpawnManager
 		INF_ForestCampRewards.FinishCaches();
 	}
 
+	// Sense-check repair: the startup spawn path for one roster position. It registers the new cache with intel,
+	// which hands it the vanished entity's slot.
+	IEntity INF_RespawnCache(vector pos)
+	{
+		if (!Replication.IsServer() || !INF_ForestCampRewards.AreCachesReady())
+			return null;
+		SpawnCacheAt(pos);
+		return FindExistingCacheNearPoint(pos, 2.0);
+	}
+
 	override void OnGameModeEnd(SCR_GameModeEndData data)
 	{
 		GetGame().GetCallqueue().Remove(SpawnCaches);

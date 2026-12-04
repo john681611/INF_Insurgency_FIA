@@ -46,6 +46,8 @@ modded class INS_MissionParams
 	int m_iINFRequireOfficers = -1;
 	[Attribute("-1", UIWidgets.EditBox, "Cache destruction objective: 0 = off, 1 = on.", category: "Objectives")]
 	int m_iINFCacheObjective = -1;
+	[Attribute("-1", UIWidgets.EditBox, "Minutes between objective sense checks (0 to 60). 0 turns them off.", category: "Objectives")]
+	int m_iINFSenseCheckMinutes = -1;
 }
 
 // Applies one mission header override, rejecting values outside the attribute's range.
@@ -557,7 +559,7 @@ modded class INS_AmbientPatrolManager
 		return m_iINFCampService == 1;
 	}
 	protected ref INF_ActivationPolicy m_INFDecisionPolicy;
-	protected float m_fINFNextProximityAt;
+	protected ref INF_LoopTimer m_INFProximityTimer = new INF_LoopTimer();
 	protected bool m_bINFPatrolStopped;
 
 	// Wakes the shared zone loop; the proximity work itself runs from INF_StepProximity.
@@ -638,6 +640,26 @@ modded class INS_AmbientPatrolManager
 	[Attribute("", UIWidgets.ResourceNamePicker, "Baked list of the world's slots (a config of INF_DefenceSlotCache), used when the world creates no slot entities at runtime, as on a dedicated server. It is map data, so set it in the mission's game mode prefab, not the prefab manager.", "conf", category: "Defences")]
 	protected ResourceName m_sINFDefenceSlotCache;
 	protected ref INF_Defences m_INFDefences;
+	[Attribute("5", UIWidgets.Slider, "Minutes between objective sense checks, which compare the cache, camp and officer objectives with what exists in the world and repair mismatches. Zero turns them off.", "0 60 1", category: "Objectives")]
+	protected int m_iINFSenseCheckMinutes = 5;
+	protected ref INF_SenseCheck m_INFSenseCheck;
+
+	// Slow upkeep riding the zone loop: camp service stands, captured prisoners and the objective sense check.
+	// Returns true only while prisoners still need upkeep and players are connected, so an empty server can sleep.
+	bool INF_StepUpkeep()
+	{
+		float now = GetGame().GetWorld().GetWorldTime();
+		if (m_INFForestCamps)
+			m_INFForestCamps.StepServices(now);
+		if (m_INFSenseCheck)
+			m_INFSenseCheck.Step();
+		return INF_PrisonerComponent.StepAll(now) && GetGame().GetPlayerManager().GetPlayerCount() > 0;
+	}
+
+	INF_ForestCamps INF_GetForestCamps()
+	{
+		return m_INFForestCamps;
+	}
 
 	protected INF_DefenceConfig INF_BuildDefenceConfig()
 	{
@@ -716,6 +738,7 @@ modded class INS_AmbientPatrolManager
 		INF_HeaderSettings.Float(params.m_fINFDefenceOwnerDistance, 200, 3000, "m_fINFDefenceOwnerDistance", m_fINFDefenceOwnerDistance);
 		INF_HeaderSettings.Int(params.m_iINFDefencesPerZone, 1, 4, "m_iINFDefencesPerZone", m_iINFDefencesPerZone);
 		INF_HeaderSettings.Int(params.m_iINFDefenceGuards, 2, 8, "m_iINFDefenceGuards", m_iINFDefenceGuards);
+		INF_HeaderSettings.Int(params.m_iINFSenseCheckMinutes, 0, 60, "m_iINFSenseCheckMinutes", m_iINFSenseCheckMinutes);
 
 		INS_AmbientVehicleManager vehicles = INS_AmbientVehicleManager.Cast(GetOwner().FindComponent(INS_AmbientVehicleManager));
 		if (vehicles)
@@ -1037,6 +1060,11 @@ modded class INS_AmbientPatrolManager
 			m_aZones.Count(), INF_BuildingGrid.ACTIVE_BUDGET));
 		m_bINFCampsReady = true;
 		INF_StartDefences();
+		if (!m_INFSenseCheck)
+		{
+			m_INFSenseCheck = new INF_SenseCheck(this);
+			m_INFSenseCheck.Start(m_iINFSenseCheckMinutes);
+		}
 		INF_PublishStartupProgress();
 		intel.INF_QueueCampaignObjectives();
 		intel.INF_DebugContentChanged();
@@ -1078,6 +1106,8 @@ modded class INS_AmbientPatrolManager
 			m_INFMortars.Stop();
 		if (m_INFDefences)
 			m_INFDefences.Stop();
+		if (m_INFSenseCheck)
+			m_INFSenseCheck.Stop();
 		super.OnGameModeEnd(data);
 	}
 
@@ -1527,9 +1557,8 @@ modded class INS_AmbientPatrolManager
 		if (!INF_AreZonesReady() || !m_INFZoneStates.IsPersistenceReady())
 			return false;
 		float now = GetGame().GetWorld().GetWorldTime();
-		if (now < m_fINFNextProximityAt)
+		if (!m_INFProximityTimer.Due(now, Math.Max(5000, m_fCheckInterval * 1000)))
 			return true;
-		m_fINFNextProximityAt = now + Math.Max(5000, m_fCheckInterval * 1000);
 		INF_BlockPresence presence = m_INFZoneStates.GetPresence();
 		INS_AmbientVehicleManager zoneVehicles = INS_AmbientVehicleManager.Cast(GetOwner().FindComponent(INS_AmbientVehicleManager));
 		bool keepAlive = !presence.m_PlayerIDs.IsEmpty() || !m_INFZoneStates.GetActiveZones().IsEmpty()
@@ -1949,8 +1978,8 @@ modded class INS_CounterAttackManager
 		m_aSquadPrefabs = INF_PrefabManagerComponent.PreferList(prefabs.GetCounterAttackSquads(), m_aSquadPrefabs);
 	}
 
-	protected float m_fINFNextAttackStepAt;
-	protected float m_fINFNextMonitorAt;
+	protected ref INF_LoopTimer m_INFAttackStepTimer = new INF_LoopTimer();
+	protected ref INF_LoopTimer m_INFMonitorTimer = new INF_LoopTimer();
 	protected float m_fINFLastMonitorAt = -1;
 	protected bool m_bINFGridStopped;
 	protected ref map<string, ref INS_CounterAttackZone> m_INFGridTargets = new map<string, ref INS_CounterAttackZone>();
@@ -2095,16 +2124,10 @@ modded class INS_CounterAttackManager
 			|| !patrols.INF_GetZoneStates())
 			return false;
 		float now = GetGame().GetWorld().GetWorldTime();
-		if (now >= m_fINFNextAttackStepAt)
-		{
-			m_fINFNextAttackStepAt = now + 5000;
+		if (m_INFAttackStepTimer.Due(now, 5000))
 			INF_StepPendingAttacks(patrols, now);
-		}
-		if (now >= m_fINFNextMonitorAt)
-		{
-			m_fINFNextMonitorAt = now + m_fCheckInterval * 1000;
+		if (m_INFMonitorTimer.Due(now, m_fCheckInterval * 1000))
 			INF_StepMonitor(patrols, now);
-		}
 		if (!m_aActiveSquads.IsEmpty())
 			return true;
 		foreach (INS_AmbientPatrolZoneState pending : patrols.INF_GetZoneStates().GetAttackZones())

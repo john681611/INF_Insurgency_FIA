@@ -991,6 +991,79 @@ modded class INS_IntelManager
 			&& m_aCacheMarkerWorldX.Count() == count && m_aCacheMarkerWorldZ.Count() == count;
 	}
 
+	bool INF_IsCacheRosterComplete()
+	{
+		return INF_CacheRosterComplete();
+	}
+
+	// Sense check: copies of the cache roster, or false while it cannot be trusted (recovery, a destruction in flight, mission end).
+	bool INF_GetCacheAudit(notnull array<IEntity> entities, notnull array<vector> positions, notnull array<bool> destroyed)
+	{
+		entities.Clear();
+		positions.Clear();
+		destroyed.Clear();
+		if (!Replication.IsServer() || !m_bINFIntelLoaded || m_bINFMissionEnded || !m_aINFPendingCacheDestructions.IsEmpty())
+			return false;
+		entities.Copy(m_aCacheEntities);
+		positions.Copy(m_aINFZoneCachePositions);
+		destroyed.Copy(m_aCacheDestroyed);
+		return true;
+	}
+
+	IEntity INF_GetCacheEntity(int index)
+	{
+		if (index < 0 || index >= m_aCacheEntities.Count())
+			return null;
+		return m_aCacheEntities[index];
+	}
+
+	// Swaps the entity of one roster slot in every registry. The index is kept, so intel, hints and saves stay attached.
+	void INF_ReplaceCacheEntity(int index, IEntity entity)
+	{
+		if (!Replication.IsServer() || index < 0 || index >= m_aCacheEntities.Count() || index >= m_aINFZoneCachePositions.Count())
+			return;
+		m_aCacheEntities.Set(index, entity);
+		vector pos = m_aINFZoneCachePositions[index];
+		INF_ForestCampRewards.SetCacheEntity(pos, entity);
+		INS_AmbientPatrolManager patrols = INF_ZoneEditorContext.Patrols(GetOwner());
+		if (patrols && patrols.INF_GetZoneStates())
+			patrols.INF_GetZoneStates().ReplaceCache(pos, entity);
+		INF_DebugContentChanged();
+	}
+
+	// Counts the destroyed flags again; true when the stored counter had drifted and was corrected.
+	bool INF_RecountDestroyedCaches()
+	{
+		if (!Replication.IsServer() || !m_bINFIntelLoaded || m_bINFMissionEnded)
+			return false;
+		int destroyed;
+		foreach (bool flag : m_aCacheDestroyed)
+		{
+			if (flag)
+				destroyed++;
+		}
+		if (destroyed == m_iCachesDestroyed)
+			return false;
+		Print(string.Format("[INF_SenseCheck] Destroyed cache counter was %1 but %2 caches are flagged destroyed; corrected.",
+			m_iCachesDestroyed, destroyed), LogLevel.WARNING);
+		m_iCachesDestroyed = destroyed;
+		Replication.BumpMe();
+		SaveIntelState();
+		INF_QueueCampaignObjectives();
+		return true;
+	}
+
+	// The capture counts the objective tasks last showed; false until they have been computed.
+	bool INF_GetCaptureCounts(out int campsTotal, out int campsCaptured, out int zonesTotal, out int zonesCaptured, out bool officersCleared)
+	{
+		campsTotal = m_iINFCampsTotal;
+		campsCaptured = m_iINFCampsCaptured;
+		zonesTotal = m_iINFZonesTotal;
+		zonesCaptured = m_iINFZonesCaptured;
+		officersCleared = m_bINFOfficersCleared;
+		return m_bINFCaptureCountsReady;
+	}
+
 	protected bool INF_ReadCacheIntel(array<ref INF_CacheIntelRecord> records, out int savedDestroyed)
 	{
 		savedDestroyed = 0;
@@ -1135,6 +1208,14 @@ modded class INS_IntelManager
 			}
 			if (!m_aCacheEntities.Contains(cacheEntity))
 			{
+				// A respawned cache (sense-check repair) takes over the slot of its vanished entity, keeping intel and hints.
+				int slot = m_aINFZoneCachePositions.Find(pos);
+				if (m_bINFIntelLoaded && !m_bINFMissionEnded && slot >= 0 && !m_aCacheDestroyed[slot]
+					&& (!m_aCacheEntities[slot] || m_aCacheEntities[slot].IsDeleted()))
+				{
+					INF_ReplaceCacheEntity(slot, cacheEntity);
+					return;
+				}
 				array<vector> selectedPositions;
 				INF_ForestCampRewards.GetCachePositions(selectedPositions);
 				if (m_bINFIntelLoaded || m_bINFIntelLoadFailed || !selectedPositions.Contains(pos)

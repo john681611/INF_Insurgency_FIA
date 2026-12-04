@@ -178,6 +178,11 @@ class INF_TerritoryPersistence
 		return m_Ready && m_State.m_Officers.Contains(key);
 	}
 
+	void CollectOfficers(array<string> keys)
+	{
+		keys.Copy(m_State.m_Officers);
+	}
+
 	void AddOfficer(string key)
 	{
 		if (!m_Ready || m_State.m_Officers.Contains(key))

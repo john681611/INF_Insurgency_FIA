@@ -1180,13 +1180,34 @@ class INF_ForestCamps
 		site.m_Friendly = false;
 	}
 
+	array<ref INF_ForestCampSite> GetSites()
+	{
+		return m_Sites;
+	}
+
+	// Sense-check repair for a camp whose composition or arsenal went missing: placed again as at startup, minus the
+	// footprint test (its own wreckage or players would block it). A secured camp is handed back to the players.
+	bool Rebuild(INF_ForestCampSite site)
+	{
+		if (m_Stopped || !Replication.IsServer())
+			return false;
+		bool friendly = site.m_Friendly;
+		Cleanup(site);
+		if (!SpawnLayout(site))
+			return false;
+		site.m_CompositionReady = true;
+		if (!BindArsenalSearch(site))
+			return false;
+		site.m_LayoutReady = true;
+		return !friendly || MakeFriendly(site);
+	}
+
 	void Stop()
 	{
 		m_Stopped = true;
 		GetGame().GetCallqueue().Remove(SearchTick);
 		GetGame().GetCallqueue().Remove(PoolTick);
 		GetGame().GetCallqueue().Remove(UpdateLayouts);
-		GetGame().GetCallqueue().Remove(MaintainServices);
 		foreach (INF_ForestCampSite site : m_Sites)
 			Cleanup(site);
 	}
