@@ -261,6 +261,10 @@ Distant markers stay visible without polling; yellow cancellation and orange/
 green transitions come from the authoritative state owner. Initial creation is
 sliced into at most 64 markers per callback; failed creations retry at five
 seconds. No marker loop independently scans players, hostiles or attack zones.
+On clients each zone area draws once when the map opens. Map zoom redraws
+(every zoom frame, vanilla) skip zones more than half a screen off view; one
+shared pan listener redraws only those zones after the view moves a quarter
+screen. Night styling reads INF_TimeOfDay.IsNight(), cached for 30 s of world time.
 Permanent territory saves are immediate, idempotent transition writes, not an
 all-zone capture-tick sweep. Failed dirty writes retry after 5/10/20/30 seconds,
 then every 30 seconds until recovered; clean saves have no retry timer.
@@ -660,7 +664,9 @@ in the territory snapshot (format 3; formats 1 and 2 still load) with an "office
 assigned" flag, so a restart keeps the same officers and never re-rolls once they are all
 down; a persisted mission that predates officers gets them when it next starts. A clean
 mission end deletes the snapshot like all other territory.
-An officer zone has a gold, thicker map border, a squad of four that
+An officer zone has a gold, thicker map border over a dark outline (at night a brighter,
+thicker gold line; every zone also gets a light, thicker border and a stronger fill while the map
+is shaded for night, applied on the map's existing redraws), a squad of four that
 is additional to the zone's AI budget, and tripled mortar and vehicle chances (capped at
 100). The squad is an ordinary defence-guard group around an
 internal post (the camp, or the building nearest the zone centre), so it spawns, is

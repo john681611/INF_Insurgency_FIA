@@ -42,3 +42,32 @@ class INF_ArrayHelper<Class T>
 		}
 	}
 }
+
+// Shared day/night check. The answer is cached for CACHE_MS of world time so that bulk callers
+// (every zone marker on a map redraw) query the time manager once. Lazy: no timer or frame loop.
+class INF_TimeOfDay
+{
+	protected static const float CACHE_MS = 30000;
+	protected static bool s_bNight;
+	protected static float s_fCheckedAt = -1;
+
+	static bool IsNight()
+	{
+		BaseWorld baseWorld = GetGame().GetWorld();
+		if (!baseWorld)
+			return false;
+		float now = baseWorld.GetWorldTime();
+		// now < s_fCheckedAt catches a new world, where world time starts again.
+		if (s_fCheckedAt >= 0 && now >= s_fCheckedAt && now < s_fCheckedAt + CACHE_MS)
+			return s_bNight;
+
+		s_fCheckedAt = now;
+		s_bNight = false;
+		ChimeraWorld world = ChimeraWorld.CastFrom(baseWorld);
+		if (!world)
+			return false;
+		TimeAndWeatherManagerEntity time = world.GetTimeAndWeatherManager();
+		s_bNight = time && time.IsNightHour(time.GetTimeOfTheDay());
+		return s_bNight;
+	}
+}

@@ -762,20 +762,11 @@ class INF_MortarBatteries
 		return minRadius + (fullRadius - minRadius) * (1 - Math.Clamp(knowledge, 0, 1));
 	}
 
-	protected bool IsNight()
-	{
-		ChimeraWorld world = ChimeraWorld.CastFrom(GetGame().GetWorld());
-		if (!world)
-			return false;
-		TimeAndWeatherManagerEntity time = world.GetTimeAndWeatherManager();
-		return time && time.IsNightHour(time.GetTimeOfTheDay());
-	}
-
 	// One stage of the 18-round salvo (12 HE, 6 smoke by day or illumination by night), 9 rounds per stage.
 	protected bool StartSalvo(INF_MortarBattery battery, vector target, float knowledge, int stage)
 	{
 		string key = battery.m_sKey;
-		bool night = IsNight();
+		bool night = INF_TimeOfDay.IsNight();
 		SCR_EAIArtilleryAmmoType HE = SCR_EAIArtilleryAmmoType.HIGH_EXPLOSIVE;
 		SCR_EAIArtilleryAmmoType special = SCR_EAIArtilleryAmmoType.SMOKE;
 		string specialName = "smoke";

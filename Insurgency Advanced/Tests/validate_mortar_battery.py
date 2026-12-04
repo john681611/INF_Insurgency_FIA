@@ -59,7 +59,7 @@ class MortarBattery(unittest.TestCase):
         self.assertIn("SCR_EAIArtilleryAmmoType.SMOKE", salvo)
         self.assertIn("SCR_EAIArtilleryAmmoType.ILLUMINATION", salvo)
         self.assertIn("SCR_EAIArtilleryAmmoType.HIGH_EXPLOSIVE", salvo)
-        self.assertIn("IsNight()", salvo)
+        self.assertIn("INF_TimeOfDay.IsNight()", salvo)
 
     def test_salvo_runs_in_two_stages_with_a_gap_and_a_correction(self):
         fire = body("protected void Fire(")

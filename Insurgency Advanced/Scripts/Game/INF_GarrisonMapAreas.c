@@ -33,10 +33,143 @@ class INF_GarrisonMapAreaClass : SCR_MapMarkerDotCircleClass
 {
 }
 
+// Zone areas are redrawn on every map zoom frame (vanilla behaviour). Zones well off screen skip
+// that redraw and wait here; panning far enough redraws only those zones. Event-driven: one shared
+// pan/zoom/close subscription, no timer or frame loop.
+class INF_MapAreaCulling
+{
+	// Zones within this fraction of the screen's larger side beyond its edge are still drawn.
+	static const float MARGIN_FRACTION = 0.5;
+
+	protected static ref INF_MapAreaCulling s_Instance;
+	protected ref array<SCR_MapDotCircleHandler> m_aCulled = {};
+	protected SCR_MapEntity m_Map;
+	protected vector m_vCheckedPan;
+
+	// Fails open (visible) while the map widget has no size yet.
+	static bool IsVisible(SCR_MapEntity mapEntity, vector worldPos, float radius)
+	{
+		CanvasWidget widget = mapEntity.GetMapWidget();
+		if (!widget)
+			return true;
+		float width, height;
+		widget.GetScreenSize(width, height);
+		if (width <= 0 || height <= 0)
+			return true;
+		int x, y;
+		mapEntity.WorldToScreen(worldPos[0], worldPos[2], x, y, true);
+		float reach = radius + Math.Max(width, height) * MARGIN_FRACTION;
+		return x + reach >= 0 && x - reach <= width && y + reach >= 0 && y - reach <= height;
+	}
+
+	static void Add(SCR_MapDotCircleHandler handler, SCR_MapEntity mapEntity)
+	{
+		if (!s_Instance)
+			s_Instance = new INF_MapAreaCulling();
+		s_Instance.Watch(mapEntity);
+		s_Instance.m_aCulled.Insert(handler);
+	}
+
+	protected void Watch(SCR_MapEntity mapEntity)
+	{
+		if (m_Map == mapEntity)
+			return;
+		m_Map = mapEntity;
+		m_vCheckedPan = mapEntity.GetCurrentPan();
+		// Remove first: the invokers are static and outlive a closed map.
+		SCR_MapEntity.GetOnMapPan().Remove(OnPan);
+		SCR_MapEntity.GetOnMapPan().Insert(OnPan);
+		SCR_MapEntity.GetOnMapZoom().Remove(OnZoom);
+		SCR_MapEntity.GetOnMapZoom().Insert(OnZoom);
+		SCR_MapEntity.GetOnMapClose().Remove(OnClose);
+		SCR_MapEntity.GetOnMapClose().Insert(OnClose);
+	}
+
+	// Every zone rechecks itself on zoom, so the pan reference restarts there.
+	protected void OnZoom(float ppu)
+	{
+		if (m_Map)
+			m_vCheckedPan = m_Map.GetCurrentPan();
+	}
+
+	// A culled zone is over half a screen away; recheck after the view moves half that margin.
+	protected void OnPan(float x, float y, bool adjusted)
+	{
+		if (!m_Map || m_aCulled.IsEmpty())
+			return;
+		CanvasWidget widget = m_Map.GetMapWidget();
+		if (!widget)
+			return;
+		float width, height;
+		widget.GetScreenSize(width, height);
+		vector pan = m_Map.GetCurrentPan();
+		float step = Math.Max(width, height) * MARGIN_FRACTION * 0.5;
+		if (Math.AbsFloat(pan[0] - m_vCheckedPan[0]) < step && Math.AbsFloat(pan[1] - m_vCheckedPan[1]) < step)
+			return;
+
+		m_vCheckedPan = pan;
+		for (int i = m_aCulled.Count() - 1; i >= 0; i--)
+		{
+			SCR_MapDotCircleHandler handler = m_aCulled[i];
+			if (handler && handler.INF_IsCulled())
+			{
+				handler.CreateDots();
+				if (handler.INF_IsCulled())
+					continue;
+			}
+			if (handler)
+				handler.INF_Unlist();
+			m_aCulled.Remove(i);
+		}
+	}
+
+	protected void OnClose(MapConfiguration config)
+	{
+		foreach (SCR_MapDotCircleHandler handler : m_aCulled)
+		{
+			if (handler)
+				handler.INF_Unlist();
+		}
+		m_aCulled.Clear();
+		m_Map = null;
+	}
+}
+
 modded class SCR_MapDotCircleHandler
 {
 	protected CanvasWidget m_INFZoneCanvas;
 	protected ref array<ref CanvasWidgetCommand> m_INFZoneCommands = {};
+	protected ref PolygonDrawCommand m_INFFill;
+	protected ref LineDrawCommand m_INFBorder;
+	protected ref LineDrawCommand m_INFHalo;
+	protected bool m_bINFCulled;
+	protected bool m_bINFListed;
+
+	bool INF_IsCulled()
+	{
+		return m_bINFCulled;
+	}
+
+	void INF_Unlist()
+	{
+		m_bINFListed = false;
+	}
+
+	// Vanilla draws twice here (through OnMapZoom, then CreateDots again); zone areas draw once.
+	override void SetMarkerEntity(notnull SCR_MapMarkerEntity marker)
+	{
+		if (!INF_GarrisonMapArea.Cast(marker))
+		{
+			super.SetMarkerEntity(marker);
+			return;
+		}
+
+		m_DotMarkerEnt = SCR_MapMarkerDotCircle.Cast(marker);
+		if (!m_MapEnt)
+			return;
+		OnMapZoom(m_MapEnt.GetCurrentZoom());
+		m_MapEnt.GetOnMapZoom().Insert(OnMapZoom);
+	}
 
 	override void CreateDots()
 	{
@@ -61,6 +194,19 @@ modded class SCR_MapDotCircleHandler
 			}
 		}
 
+		// Hidden rather than left at a stale scale; INF_MapAreaCulling redraws it when in view.
+		m_bINFCulled = m_MapEnt && !INF_MapAreaCulling.IsVisible(m_MapEnt, m_DotMarkerEnt.GetWorldPos(), m_fActualRadius);
+		m_INFZoneCanvas.SetVisible(!m_bINFCulled);
+		if (m_bINFCulled)
+		{
+			if (!m_bINFListed)
+			{
+				m_bINFListed = true;
+				INF_MapAreaCulling.Add(this, m_MapEnt);
+			}
+			return;
+		}
+
 		// Map zoom and canvas vertices use pixels; FrameSlot uses DPI-scaled layout units.
 		float layoutRadius = GetGame().GetWorkspace().DPIUnscale(m_fActualRadius);
 		FrameSlot.SetAnchor(m_INFZoneCanvas, 0, 0);
@@ -68,37 +214,72 @@ modded class SCR_MapDotCircleHandler
 		FrameSlot.SetPos(m_INFZoneCanvas, -layoutRadius, -layoutRadius);
 		FrameSlot.SetSize(m_INFZoneCanvas, layoutRadius * 2, layoutRadius * 2);
 
-		PolygonDrawCommand fill = new PolygonDrawCommand();
-		fill.m_iColor = m_DotMarkerEnt.m_DotColor.PackToInt();
-		fill.m_Vertices = new array<float>();
-		INF_GarrisonMapArea area = INF_GarrisonMapArea.Cast(m_DotMarkerEnt);
-		if (area.INF_IsSquare())
-		{
-			float diameter = m_fActualRadius * 2;
-			fill.m_Vertices = {0, 0, diameter, 0, diameter, diameter, 0, diameter};
-		}
-		else
-			m_INFZoneCanvas.TessellateCircle(Vector(m_fActualRadius, m_fActualRadius, 0), m_fActualRadius, 96, fill.m_Vertices);
-		m_INFZoneCommands.Clear();
-		m_INFZoneCommands.Insert(fill);
-
-		// Border: darkened state colour, fully opaque; the line is closed by repeating the first vertex.
+		// Read on each existing redraw (map open, zoom, state change); no timer or frame loop.
+		bool night = INF_TimeOfDay.IsNight();
 		Color base = m_DotMarkerEnt.m_DotColor;
-		LineDrawCommand border = new LineDrawCommand();
+		INF_GarrisonMapArea area = INF_GarrisonMapArea.Cast(m_DotMarkerEnt);
+
+		// Zoom redraws every frame, so the commands and vertex arrays are built once and updated in place.
+		if (!m_INFFill)
+		{
+			m_INFFill = new PolygonDrawCommand();
+			m_INFFill.m_Vertices = {0, 0, 0, 0, 0, 0, 0, 0};
+			// The outline repeats the first corner to close the square.
+			m_INFBorder = new LineDrawCommand();
+			m_INFBorder.m_Vertices = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+			// Shares the border's read-only outline.
+			m_INFHalo = new LineDrawCommand();
+			m_INFHalo.m_Vertices = m_INFBorder.m_Vertices;
+			m_INFHalo.m_iColor = Color.FromRGBA(0, 0, 0, 200).PackToInt();
+		}
+		float diameter = m_fActualRadius * 2;
+		INF_SetSquare(m_INFFill.m_Vertices, diameter);
+		INF_SetSquare(m_INFBorder.m_Vertices, diameter);
+
+		PolygonDrawCommand fill = m_INFFill;
+		fill.m_iColor = base.PackToInt();
+		if (night)
+			fill.m_iColor = Color.FromRGBA(base.R() * 255, base.G() * 255, base.B() * 255,
+				Math.Min(200, base.A() * 255 * 1.6 + 20)).PackToInt();
+
+		// Border: darkened state colour by day; at night the map is shaded, so the border is
+		// lightened toward white and thicker.
+		LineDrawCommand border = m_INFBorder;
 		border.m_iColor = Color.FromRGBA(base.R() * 255 * 0.7, base.G() * 255 * 0.7, base.B() * 255 * 0.7, 255).PackToInt();
 		border.m_fWidth = Math.Clamp(m_fActualRadius * 0.01, 0.75, 3);
+		if (night)
+		{
+			border.m_iColor = Color.FromRGBA(127 + base.R() * 128, 127 + base.G() * 128, 127 + base.B() * 128, 255).PackToInt();
+			border.m_fWidth = Math.Clamp(m_fActualRadius * 0.02, 1.5, 4);
+		}
+		m_INFZoneCommands.Clear();
+		m_INFZoneCommands.Insert(fill);
 		// A stale officer flag must not override a terminal cleared/safe appearance.
 		if (area.INF_ShowsOfficerBorder())
 		{
 			border.m_iColor = Color.FromRGBA(255, 200, 40, 255).PackToInt();
 			border.m_fWidth = Math.Clamp(m_fActualRadius * 0.02, 1.5, 5);
+			if (night)
+			{
+				border.m_iColor = Color.FromRGBA(255, 235, 90, 255).PackToInt();
+				border.m_fWidth = Math.Clamp(m_fActualRadius * 0.04, 3, 8);
+			}
+			// Dark outline under the gold line keeps it readable over any map colour.
+			LineDrawCommand halo = m_INFHalo;
+			halo.m_fWidth = border.m_fWidth + 4;
+			m_INFZoneCommands.Insert(halo);
 		}
-		border.m_Vertices = new array<float>();
-		border.m_Vertices.Copy(fill.m_Vertices);
-		border.m_Vertices.Insert(fill.m_Vertices[0]);
-		border.m_Vertices.Insert(fill.m_Vertices[1]);
 		m_INFZoneCommands.Insert(border);
 		m_INFZoneCanvas.SetDrawCommands(m_INFZoneCommands);
+	}
+
+	// Corners (0,0) to (size,size); the canvas is placed so (0,0) is the square's corner.
+	protected void INF_SetSquare(array<float> vertices, float size)
+	{
+		vertices[2] = size;
+		vertices[4] = size;
+		vertices[5] = size;
+		vertices[7] = size;
 	}
 
 	override void HandlerDeattached(Widget w)
@@ -124,28 +305,15 @@ class INF_GarrisonMapArea : SCR_MapMarkerDotCircle
 	protected INF_EGarrisonMapState m_eINFState;
 
 	[RplProp(onRplName: "INF_ApplyAppearance")]
-	protected bool m_bINFSquare;
-
-	[RplProp(onRplName: "INF_ApplyAppearance")]
 	protected int m_iINFBudget;
 
 	[RplProp(onRplName: "INF_ApplyAppearance")]
 	protected bool m_bINFOfficer;
 
-	bool INF_IsOfficer()
-	{
-		return m_bINFOfficer;
-	}
-
 	bool INF_ShowsOfficerBorder()
 	{
 		return m_bINFOfficer && m_eINFState != INF_EGarrisonMapState.CLEARED
 			&& m_eINFState != INF_EGarrisonMapState.SAFE;
-	}
-
-	bool INF_IsSquare()
-	{
-		return m_bINFSquare;
 	}
 
 	override protected void EOnInit(IEntity owner)
@@ -163,16 +331,16 @@ class INF_GarrisonMapArea : SCR_MapMarkerDotCircle
 		}
 	}
 
-	void INF_SetZoneState(vector center, float radius, INF_EGarrisonMapState state, bool square = false, int budget = 0, bool officer = false)
+	// Every zone area is a square of side 2 * radius.
+	void INF_SetZoneState(vector center, float radius, INF_EGarrisonMapState state, int budget = 0, bool officer = false)
 	{
-		if (m_vPos == center && m_fINFZoneRadius == radius && m_eINFState == state && m_bINFSquare == square && m_iINFBudget == budget && m_bINFOfficer == officer)
+		if (m_vPos == center && m_fINFZoneRadius == radius && m_eINFState == state && m_iINFBudget == budget && m_bINFOfficer == officer)
 			return;
 
 		SetOrigin(center);
 		m_vPos = center;
 		m_fINFZoneRadius = radius;
 		m_eINFState = state;
-		m_bINFSquare = square;
 		m_iINFBudget = budget;
 		m_bINFOfficer = officer;
 		INF_ApplyAppearance();
@@ -370,7 +538,7 @@ modded class INS_GarrisonManager
 						return;
 					}
 					m_INFZoneAreas.Set(key, area);
-					area.INF_SetZoneState(center, INF_BuildingGrid.HALF, INF_EGarrisonMapState.SAFE, true);
+					area.INF_SetZoneState(center, INF_BuildingGrid.HALF, INF_EGarrisonMapState.SAFE);
 				}
 			}
 		}
@@ -411,7 +579,7 @@ modded class INS_GarrisonManager
 				return;
 			}
 			m_INFZoneAreas.Set(key, area);
-			area.INF_SetZoneState(center, INF_BuildingGrid.HALF, INF_EGarrisonMapState.CLEARED, true);
+			area.INF_SetZoneState(center, INF_BuildingGrid.HALF, INF_EGarrisonMapState.CLEARED);
 		}
 	}
 
@@ -444,7 +612,7 @@ modded class INS_GarrisonManager
 				appearance = INF_EGarrisonMapState.INBOUND;
 			else if (state.m_bActive)
 				appearance = INF_EGarrisonMapState.ACTIVE;
-			area.INF_SetZoneState(state.m_vCenter, INF_BuildingGrid.HALF, appearance, true, state.m_iINFTargetAI, state.m_bINFOfficer);
+			area.INF_SetZoneState(state.m_vCenter, INF_BuildingGrid.HALF, appearance, state.m_iINFTargetAI, state.m_bINFOfficer);
 			m_INFDirtyAreas.Remove(key);
 			processed++;
 		}

@@ -425,6 +425,59 @@ class RuntimeEfficiency(unittest.TestCase):
         self.assertNotIn("INF_LogPopulation", GRID)
         self.assertNotIn("[INF_Population]", GRID)
 
+    def test_map_areas_draw_once_on_open_and_cull_off_screen_zoom_redraws(self):
+        attach = method_body(MAP, "override void SetMarkerEntity(")
+        self.assertEqual(1, attach.count("OnMapZoom(m_MapEnt.GetCurrentZoom())"))
+        self.assertNotIn("CreateDots()", attach.split("super.SetMarkerEntity(marker);", 1)[1])
+        draw = method_body(MAP, "override void CreateDots(")
+        self.assertLess(draw.index("INF_MapAreaCulling.IsVisible("), draw.index("INF_SetSquare(m_INFFill.m_Vertices"))
+        # Draw commands are created once per handler, not on every zoom-frame redraw.
+        self.assertEqual(1, draw.count("new PolygonDrawCommand()"))
+        self.assertIn("if (!m_INFFill)", draw)
+        self.assertLess(draw.index("if (!m_INFFill)"), draw.index("new PolygonDrawCommand()"))
+        self.assertNotIn("TessellateCircle", MAP)
+        self.assertNotIn("new array<float>()", draw)
+        self.assertIn("m_INFZoneCanvas.SetVisible(!m_bINFCulled)", draw)
+        pan = method_body(MAP, "protected void OnPan(")
+        self.assertLess(pan.index("return;"), pan.index("for (int i = m_aCulled.Count() - 1"))
+        self.assertIn("m_aCulled.Clear()", method_body(MAP, "protected void OnClose("))
+        for loop in ("CallLater", "SetEventMask", "EOnFrame"):
+            self.assertNotIn(loop, MAP.split("class INF_MapAreaCulling", 1)[1].split("class INF_GarrisonMapArea :", 1)[0])
+
+    def test_map_area_culling_rechecks_before_a_culled_zone_reaches_the_screen(self):
+        width, height = 1920, 1080
+        margin = max(width, height) * 0.5
+        step = margin * 0.5
+
+        def visible(zone, pan, radius):
+            x, y = zone[0] + pan[0], zone[1] + pan[1]
+            reach = radius + margin
+            return x + reach >= 0 and x - reach <= width and y + reach >= 0 and y - reach <= height
+
+        def on_screen(zone, pan, radius):
+            x, y = zone[0] + pan[0], zone[1] + pan[1]
+            return x + radius >= 0 and x - radius <= width and y + radius >= 0 and y - radius <= height
+
+        rng = random.Random(7)
+        zones = [(rng.uniform(-8000, 8000), rng.uniform(-8000, 8000)) for _ in range(700)]
+        radius = 40
+        pan = [0.0, 0.0]
+        culled = {i for i, zone in enumerate(zones) if not visible(zone, pan, radius)}
+        checked = list(pan)
+        redraws = 0
+        for _ in range(5000):
+            # Smooth pans move well under a margin per frame.
+            pan[0] += rng.uniform(-60, 60)
+            pan[1] += rng.uniform(-60, 60)
+            if abs(pan[0] - checked[0]) >= step or abs(pan[1] - checked[1]) >= step:
+                checked = list(pan)
+                shown = {i for i in culled if visible(zones[i], pan, radius)}
+                redraws += len(shown)
+                culled -= shown
+            for i in culled:
+                self.assertFalse(on_screen(zones[i], pan, radius))
+        self.assertLess(redraws, 700)
+
 
 if __name__ == "__main__":
     unittest.main()

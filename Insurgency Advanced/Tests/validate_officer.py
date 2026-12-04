@@ -75,6 +75,22 @@ class Officers(unittest.TestCase):
         self.assertIn("m_eINFState != INF_EGarrisonMapState.CLEARED", border)
         self.assertIn("m_eINFState != INF_EGarrisonMapState.SAFE", border)
 
+    def test_night_map_areas_are_brighter_without_a_new_loop(self):
+        draw = method_body(MAP, "override void CreateDots(")
+        self.assertIn("bool night = INF_TimeOfDay.IsNight();", draw)
+        self.assertIn("border.m_fWidth = Math.Clamp(m_fActualRadius * 0.04, 3, 8)", draw)
+        self.assertLess(draw.index("m_INFZoneCommands.Insert(halo)"), draw.index("m_INFZoneCommands.Insert(border)"))
+        officer = draw[draw.index("if (area.INF_ShowsOfficerBorder())"):draw.index("m_INFZoneCommands.Insert(border)")]
+        self.assertGreater(officer.index("LineDrawCommand halo = m_INFHalo"), officer.index("if (night)"))
+        self.assertGreater(officer.rindex("}", 0, officer.index("LineDrawCommand halo = m_INFHalo")), officer.index("if (night)"))
+        helpers = (SCRIPTS / "INF_Helpers.c").read_text()
+        night = method_body(helpers, "static bool IsNight(")
+        self.assertIn("time.IsNightHour(time.GetTimeOfTheDay())", night)
+        self.assertLess(night.index("return s_bNight;"), night.index("GetTimeAndWeatherManager()"))
+        self.assertNotIn("IsNightHour", MAP + MORTAR)
+        for loop in ("CallLater", "SetEventMask", "EOnFrame"):
+            self.assertNotIn(loop, draw)
+
     def test_intel_odds_and_captured_or_dead_officer_is_gone(self):
         self.assertIn("chance = INF_Officers.QUESTION_CHANCE", PRISONERS)
         self.assertIn("return INF_Officers.QUESTION_LIMIT;", PRISONERS)
