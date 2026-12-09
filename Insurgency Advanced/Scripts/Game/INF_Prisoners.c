@@ -5,39 +5,39 @@ class INF_PrisonerDialogue
 		if (officer)
 		{
 			array<string> officerHelpful = {
-				"Very well. The orders came through my hands. I will show you where to look.",
-				"You have made your point. Our stores are kept where the road bends.",
-				"I will tell you what I know, but you did not hear it from me."
+				"#INF-Prisoner-OfficerHelpful1",
+				"#INF-Prisoner-OfficerHelpful2",
+				"#INF-Prisoner-OfficerHelpful3"
 			};
 			array<string> officerRefusals = {
-				"I outrank everything you can ask me.",
-				"You will get nothing from me. Ask again if you enjoy disappointment.",
-				"Name, rank and a firm refusal. That is all I have for you.",
-				"Those orders were above even my clearance. Irritating, is it not?"
+				"#INF-Prisoner-OfficerRefusal1",
+				"#INF-Prisoner-OfficerRefusal2",
+				"#INF-Prisoner-OfficerRefusal3",
+				"#INF-Prisoner-OfficerRefusal4"
 			};
 			if (helpful)
 				return officerHelpful[Math.RandomInt(0, officerHelpful.Count())];
 			return officerRefusals[Math.RandomInt(0, officerRefusals.Count())];
 		}
 		array<string> helpfulLines = {
-				"All right. There is a weapons stash. I will show you the area.",
-				"We moved supplies through there. That should help narrow your search.",
-				"I saw where they took the weapons. Mark this on your map.",
-				"I will talk. Just do not tell them who pointed you in the right direction."
+				"#INF-Prisoner-Helpful1",
+				"#INF-Prisoner-Helpful2",
+				"#INF-Prisoner-Helpful3",
+				"#INF-Prisoner-Helpful4"
 		};
 		array<string> refusals = {
-				"I have nothing useful to tell you.",
-				"They never told me where the supplies were kept.",
-				"I know nothing. It is my most consistent skill.",
-				"My map was upside down. I am not your best source.",
-				"Ask logistics. They lost it before you found me.",
-				"I was told there would be lunch, not questions.",
-				"That sounds above my pay grade. Most things are.",
-				"I am saving my best information for the complaint form.",
-				"I followed the man in front. He looked confident.",
-				"I could give you directions, but we would both end up at the wrong farm.",
-				"No. You have already had a better day than me.",
-				"I heard rumours. Nothing you could put on a map."
+				"#INF-Prisoner-Refusal1",
+				"#INF-Prisoner-Refusal2",
+				"#INF-Prisoner-Refusal3",
+				"#INF-Prisoner-Refusal4",
+				"#INF-Prisoner-Refusal5",
+				"#INF-Prisoner-Refusal6",
+				"#INF-Prisoner-Refusal7",
+				"#INF-Prisoner-Refusal8",
+				"#INF-Prisoner-Refusal9",
+				"#INF-Prisoner-Refusal10",
+				"#INF-Prisoner-Refusal11",
+				"#INF-Prisoner-Refusal12"
 		};
 		if (helpful)
 			return helpfulLines[Math.RandomInt(0, helpfulLines.Count())];
@@ -328,7 +328,7 @@ class INF_PrisonerComponent : ScriptComponent
 			return;
 		if (!CanCapture(user))
 		{
-			Respond(user, "Capture is no longer available. Only unconscious hostile AI can be secured.");
+			Respond(user, "#INF-Prisoner-CaptureUnavailable");
 			return;
 		}
 		ChimeraCharacter target = ChimeraCharacter.Cast(GetOwner());
@@ -342,7 +342,7 @@ class INF_PrisonerComponent : ScriptComponent
 		if (!m_DamageManager)
 		{
 			Print("[INF_Prisoners] Cannot secure prisoner: character damage manager is missing.", LogLevel.ERROR);
-			Respond(user, "This enemy cannot be secured: their medical component is missing.");
+			Respond(user, "#INF-Prisoner-MedicalMissing");
 			return;
 		}
 		m_bCaptured = true;
@@ -359,7 +359,7 @@ class INF_PrisonerComponent : ScriptComponent
 			group.RemoveAgent(agent);
 		Replication.BumpMe();
 		StartUpkeep();
-		Respond(user, "Prisoner secured. Stop their bleeding and treat their wounds; they must be conscious before questioning.");
+		Respond(user, "#INF-Prisoner-Secured");
 	}
 
 	void Question(IEntity user)
@@ -368,14 +368,14 @@ class INF_PrisonerComponent : ScriptComponent
 			return;
 		if (!CanQuestion(user))
 		{
-			Respond(user, "Questioning is unavailable. The prisoner must be secured, conscious, no longer bleeding and not already questioned.");
+			Respond(user, "#INF-Prisoner-Unavailable");
 			return;
 		}
 		INS_IntelManager intel = INS_IntelManager.GetInstance();
 		if (!intel || !intel.INF_IsIntelReady())
 		{
 			Print("[INF_Prisoners] Questioning deferred: intel system not ready.", LogLevel.WARNING);
-			Respond(user, "Intel reporting is not ready yet. Try questioning again shortly.");
+			Respond(user, "#INF-Prisoner-IntelNotReady");
 			return;
 		}
 		int playerID = GetGame().GetPlayerManager().GetPlayerIdFromControlledEntity(user);
@@ -438,7 +438,7 @@ class INF_PrisonerComponent : ScriptComponent
 		string offenderName = players.GetPlayerName(attackerID);
 		if (Math.RandomFloat01() >= LIGHTNING_CHANCE)
 		{
-			BroadcastPrisonerWarning(string.Format("The Flying Spaghetti Monster saw what %1 did to a prisoner. He is watching, and His patience is not endless.", offenderName));
+			BroadcastPrisonerWarning("#INF-Prisoner-AbuseWarning", offenderName);
 			return;
 		}
 
@@ -455,12 +455,12 @@ class INF_PrisonerComponent : ScriptComponent
 		}
 		// Native lightning visuals and thunder, but lethal damage only to the offender.
 		damage.Kill(Instigator.CreateInstigator(null));
-		BroadcastPrisonerWarning(string.Format("The Flying Spaghetti Monster is displeased with %1 for harming a prisoner. R'amen.", offenderName));
+		BroadcastPrisonerWarning("#INF-Prisoner-AbusePenalty", offenderName);
 	}
 
-	protected void BroadcastPrisonerWarning(string message)
+	protected void BroadcastPrisonerWarning(string message, string offenderName)
 	{
-		Print("[INF_Prisoners] " + message);
+		Print("[INF_Prisoners] " + message + " " + offenderName);
 		PlayerManager players = GetGame().GetPlayerManager();
 		array<int> recipients = {};
 		players.GetPlayers(recipients);
@@ -468,7 +468,7 @@ class INF_PrisonerComponent : ScriptComponent
 		{
 			SCR_PlayerController player = SCR_PlayerController.Cast(players.GetPlayerController(playerID));
 			if (player)
-				player.INF_SendPrisonerResponse(message);
+				player.INF_SendPrisonerResponse(message, offenderName);
 		}
 	}
 
@@ -842,7 +842,7 @@ class INF_CaptureAIAction : ScriptedUserAction
 {
 	override bool GetActionNameScript(out string outName)
 	{
-		outName = "Capture Prisoner";
+		outName = WidgetManager.Translate("#INF-Prisoner-CaptureAction");
 		return true;
 	}
 
@@ -871,7 +871,7 @@ class INF_QuestionAIAction : ScriptedUserAction
 {
 	override bool GetActionNameScript(out string outName)
 	{
-		outName = "Question Prisoner";
+		outName = WidgetManager.Translate("#INF-Prisoner-QuestionAction");
 		return true;
 	}
 
@@ -888,7 +888,7 @@ class INF_QuestionAIAction : ScriptedUserAction
 		if (prisoner && prisoner.CanQuestion(user))
 			return true;
 		if (prisoner && prisoner.CanQuestion(user, true))
-			SetCannotPerformReason("Prisoner is bleeding. Bandage them before questioning.");
+			SetCannotPerformReason(WidgetManager.Translate("#INF-Prisoner-Bleeding"));
 		return false;
 	}
 

@@ -23,7 +23,7 @@ GenericEntity {
       "CampDocuments"
      }
      UIInfo UIInfo "{6AA19CB200000109}" {
-      Name "Search camp documents"
+      Name "#INF-Action-SearchDocuments"
      }
      VisibilityRange 2
      Duration 2

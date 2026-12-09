@@ -726,7 +726,7 @@ class INF_ForestCampSearchAction : ScriptedUserAction
 
 	override bool GetActionNameScript(out string outName)
 	{
-		outName = "Search camp for intel";
+		outName = WidgetManager.Translate("#INF-Action-SearchCamp");
 		return true;
 	}
 

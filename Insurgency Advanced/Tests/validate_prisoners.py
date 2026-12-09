@@ -267,7 +267,7 @@ class Prisoners(unittest.TestCase):
         self.assertIn("prisoner.CanQuestion(user, true)", shown)
         self.assertIn("prisoner.CanQuestion(user)", perform)
         self.assertIn('SetCannotPerformReason("")', perform)
-        self.assertIn('SetCannotPerformReason("Prisoner is bleeding. Bandage them before questioning.")', perform)
+        self.assertIn('SetCannotPerformReason(WidgetManager.Translate("#INF-Prisoner-Bleeding"))', perform)
         question = method(SOURCE, "void Question(", "void Respond(")
         self.assertIn("!CanQuestion(user)", question)
         self.assertNotIn("CanQuestion(user, true)", question)
@@ -334,7 +334,7 @@ class Prisoners(unittest.TestCase):
             self.assertIn(text, attribute)
         edit = (ROOT / "Configs" / "Editor" / "AttributeLists" / "Edit.conf").read_text()
         self.assertIn('INF_QuestioningChanceEditorAttribute "{6AA19CB200000311}"', edit)
-        self.assertIn("Prisoner Questioning Intel Chance (%)", edit)
+        self.assertIn('Name "#INF-Editor-QuestioningChance-Name"', edit)
 
     def test_replication_join_in_progress_and_ticker_cleanup(self):
         self.assertIn('[RplProp(onRplName: "OnCapturedChanged")]', SOURCE)
@@ -354,7 +354,7 @@ class Prisoners(unittest.TestCase):
         self.assertIn("!Replication.IsServer()", response)
         self.assertIn("RplChannel.Reliable, RplRcver.Owner", response)
         self.assertIn("GetPlayerId() != SCR_PlayerController.GetLocalPlayerId()", response)
-        self.assertIn('ShowCustomHint(message, "Prisoner", 10)', response)
+        self.assertIn('ShowCustomHint(WidgetManager.Translate(message, param), WidgetManager.Translate("#INF-Prisoner-Title"), 10)', response)
         self.assertNotIn("RplRcver.Broadcast", response)
         dialogue = SOURCE.split("[ComponentEditorProps", 1)[0].split("array<string> helpfulLines", 1)[1]
         helpful, denials = dialogue.split("array<string> refusals", 1)

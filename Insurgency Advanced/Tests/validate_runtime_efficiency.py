@@ -207,8 +207,8 @@ class RuntimeEfficiency(unittest.TestCase):
 
     def test_cache_task_uses_shared_setup_and_retains_initialising_title(self):
         cache = method_body(INTEL, "protected void INF_UpdateCacheObjective(")
-        self.assertIn('"Caches - initialising"', cache)
-        self.assertIn('INF_UpdateCaptureTask(m_INFCacheTask, "INF_DestroyHostileCaches", title, description)', cache)
+        self.assertIn('"#INF-Objective-CachesInit"', cache)
+        self.assertIn('INF_UpdateCaptureTask(m_INFCacheTask, "INF_DestroyHostileCaches", title, description, titleParams)', cache)
         self.assertNotIn("CreateTask(", cache)
         self.assertEqual(INTEL.count("CreateTask("), 1)
         self.assertNotIn("INF_OnZoneCaptured(", INTEL)

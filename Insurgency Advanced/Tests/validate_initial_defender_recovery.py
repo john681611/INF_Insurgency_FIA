@@ -121,7 +121,9 @@ class InitialDefenderRecovery(unittest.TestCase):
         retake = method_body(STATE, "void CheckRetake(")
         self.assertIn("vector.DistanceSqXZ(player, state.m_vCenter) <= 40000", retake)
         manual = (ROOT / "Configs/FieldManual/FieldManualConfigRoot.conf").read_text()
-        self.assertIn("The more players holding the ground, the faster it is secured", manual)
+        manual_table = (ROOT / "Language/INF_manual.st").read_text(encoding="utf-8")
+        self.assertIn("#INF-Manual-Zones-CaptureOnFoot-Text", manual)
+        self.assertIn("The more players holding the ground, the faster it is secured", manual_table)
 
     def test_capture_progress_fills_by_capturer_rate_and_drains_at_single_player_rate(self):
         hold = lambda n: max(2000, 10000 * (1 - 0.2 * (max(1, n) - 1)))
@@ -332,8 +334,11 @@ class InitialDefenderRecovery(unittest.TestCase):
         self.assertNotIn("GroupPositions", update)
         self.assertIn("Color.FromRGBA(155, 90, 180, ACTIVE_ALPHA)", MARKERS)
         manual = (ROOT / "Configs/FieldManual/FieldManualConfigRoot.conf").read_text()
-        self.assertIn("Defenders approaching", manual)
-        self.assertIn("take too long to reach the area", manual)
+        manual_table = (ROOT / "Language/INF_manual.st").read_text(encoding="utf-8")
+        self.assertIn("#INF-Manual-Zones-Red", manual)
+        self.assertIn("#INF-Manual-Zones-CaptureOnFoot-Text", manual)
+        self.assertIn("Defenders approaching", manual_table)
+        self.assertIn("take too long to reach the area", manual_table)
 
     def test_occupied_priority_keeps_distance_ties_and_all_eviction_protections(self):
         zones = [(False, 10, "near"), (True, 80, "occupied-far"),

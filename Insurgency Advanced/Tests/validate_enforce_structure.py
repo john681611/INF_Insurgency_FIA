@@ -16,6 +16,12 @@ METHOD = re.compile(
 
 
 class EnforceStructure(unittest.TestCase):
+    def test_scripts_do_not_use_unsupported_conditional_operators(self):
+        for path in sorted(SCRIPTS.glob("*.c")):
+            with self.subTest(script=path.name):
+                self.assertTrue("?" not in mask_literals(path.read_text()),
+                                "Enforce requires if/else, not ternary or null-conditional operators")
+
     def test_capture_tick_does_not_shadow_method_locals_in_nested_blocks(self):
         source = (SCRIPTS / "INF_ZoneStateSystem.c").read_text()
         body = mask_literals(method_body(source, "protected void CaptureTick("))

@@ -5,4 +5,193 @@ GameProject {
  Dependencies {
   "E55A9FA78E5FCFE4" "58D0FB3206B6F859"
  }
+ Configurations {
+  GameProjectConfig PC {
+   WidgetManagerSettings WidgetManagerSettings "{B7D18A2E4C6FF000}" {
+    StringTables {
+     StringTableDefinition "{B7D18A2E4C6FF001}" {
+      StringTableSource "{B7D18A2E4C6F9000}Language/INF_localization.st"
+      Languages {
+       LanguageDefinition "{B7D18A2E4C6FF101}" {
+        Code "cs_cz"
+        StringTableRuntime "{B7D18A2E4C6F9001}Language/INF_localization.cs_cz.conf"
+       }
+       LanguageDefinition "{B7D18A2E4C6FF102}" {
+        Code "de_de"
+        StringTableRuntime "{B7D18A2E4C6F9002}Language/INF_localization.de_de.conf"
+       }
+       LanguageDefinition "{B7D18A2E4C6FF103}" {
+        Code "en_us"
+        StringTableRuntime "{B7D18A2E4C6F9003}Language/INF_localization.en_us.conf"
+       }
+       LanguageDefinition "{B7D18A2E4C6FF104}" {
+        Code "es_es"
+        StringTableRuntime "{B7D18A2E4C6F9004}Language/INF_localization.es_es.conf"
+       }
+       LanguageDefinition "{B7D18A2E4C6FF105}" {
+        Code "fr_fr"
+        StringTableRuntime "{B7D18A2E4C6F9005}Language/INF_localization.fr_fr.conf"
+       }
+       LanguageDefinition "{B7D18A2E4C6FF106}" {
+        Code "it_it"
+        StringTableRuntime "{B7D18A2E4C6F9006}Language/INF_localization.it_it.conf"
+       }
+       LanguageDefinition "{B7D18A2E4C6FF107}" {
+        Code "ja_jp"
+        StringTableRuntime "{B7D18A2E4C6F9007}Language/INF_localization.ja_jp.conf"
+       }
+       LanguageDefinition "{B7D18A2E4C6FF108}" {
+        Code "ko_kr"
+        StringTableRuntime "{B7D18A2E4C6F9008}Language/INF_localization.ko_kr.conf"
+       }
+       LanguageDefinition "{B7D18A2E4C6FF109}" {
+        Code "pl_pl"
+        StringTableRuntime "{B7D18A2E4C6F9009}Language/INF_localization.pl_pl.conf"
+       }
+       LanguageDefinition "{B7D18A2E4C6FF10A}" {
+        Code "pt_br"
+        StringTableRuntime "{B7D18A2E4C6F900A}Language/INF_localization.pt_br.conf"
+       }
+       LanguageDefinition "{B7D18A2E4C6FF10B}" {
+        Code "ru_ru"
+        StringTableRuntime "{B7D18A2E4C6F900B}Language/INF_localization.ru_ru.conf"
+       }
+       LanguageDefinition "{B7D18A2E4C6FF10C}" {
+        Code "uk_ua"
+        StringTableRuntime "{B7D18A2E4C6F900C}Language/INF_localization.uk_ua.conf"
+       }
+       LanguageDefinition "{B7D18A2E4C6FF10D}" {
+        Code "zh_cn"
+        StringTableRuntime "{B7D18A2E4C6F900D}Language/INF_localization.zh_cn.conf"
+       }
+      }
+     }
+     StringTableDefinition "{B7D18A2E4C6FF002}" {
+      StringTableSource "{4FD3811235734605}Language/INF_editor.st"
+      Languages {
+       LanguageDefinition "{B7D18A2E4C6FF201}" {
+        Code "cs_cz"
+        StringTableRuntime "{6360A42236874ECF}Language/INF_editor.cs_cz.conf"
+       }
+       LanguageDefinition "{B7D18A2E4C6FF202}" {
+        Code "de_de"
+        StringTableRuntime "{2CB09CD19B624ED2}Language/INF_editor.de_de.conf"
+       }
+       LanguageDefinition "{B7D18A2E4C6FF203}" {
+        Code "en_us"
+        StringTableRuntime "{88C5A69E4CB94C5D}Language/INF_editor.en_us.conf"
+       }
+       LanguageDefinition "{B7D18A2E4C6FF204}" {
+        Code "es_es"
+        StringTableRuntime "{B7ECA9EC326249F6}Language/INF_editor.es_es.conf"
+       }
+       LanguageDefinition "{B7D18A2E4C6FF205}" {
+        Code "fr_fr"
+        StringTableRuntime "{F64E30FB29F74787}Language/INF_editor.fr_fr.conf"
+       }
+       LanguageDefinition "{B7D18A2E4C6FF206}" {
+        Code "it_it"
+        StringTableRuntime "{D10CBF55CD104560}Language/INF_editor.it_it.conf"
+       }
+       LanguageDefinition "{B7D18A2E4C6FF207}" {
+        Code "ja_jp"
+        StringTableRuntime "{C2C6A2388B6D48E5}Language/INF_editor.ja_jp.conf"
+       }
+       LanguageDefinition "{B7D18A2E4C6FF208}" {
+        Code "ko_kr"
+        StringTableRuntime "{B05C7AFFE1384E9F}Language/INF_editor.ko_kr.conf"
+       }
+       LanguageDefinition "{B7D18A2E4C6FF209}" {
+        Code "pl_pl"
+        StringTableRuntime "{985C7F8E09D34684}Language/INF_editor.pl_pl.conf"
+       }
+       LanguageDefinition "{B7D18A2E4C6FF20A}" {
+        Code "pt_br"
+        StringTableRuntime "{2E6EC4EB5ED04E1A}Language/INF_editor.pt_br.conf"
+       }
+       LanguageDefinition "{B7D18A2E4C6FF20B}" {
+        Code "ru_ru"
+        StringTableRuntime "{BAB85200DCCC4E34}Language/INF_editor.ru_ru.conf"
+       }
+       LanguageDefinition "{B7D18A2E4C6FF20C}" {
+        Code "uk_ua"
+        StringTableRuntime "{9F5F0342BBCC4BC6}Language/INF_editor.uk_ua.conf"
+       }
+       LanguageDefinition "{B7D18A2E4C6FF20D}" {
+        Code "zh_cn"
+        StringTableRuntime "{CE0CAA38B243444B}Language/INF_editor.zh_cn.conf"
+       }
+      }
+     }
+     StringTableDefinition "{B7D18A2E4C6FF003}" {
+      StringTableSource "{7299A57E79E140C9}Language/INF_manual.st"
+      Languages {
+       LanguageDefinition "{B7D18A2E4C6FF301}" {
+        Code "cs_cz"
+        StringTableRuntime "{D3A3C9813BFB40D5}Language/INF_manual.cs_cz.conf"
+       }
+       LanguageDefinition "{B7D18A2E4C6FF302}" {
+        Code "de_de"
+        StringTableRuntime "{1478E6FD88B14577}Language/INF_manual.de_de.conf"
+       }
+       LanguageDefinition "{B7D18A2E4C6FF303}" {
+        Code "en_us"
+        StringTableRuntime "{F5BD9033DF994361}Language/INF_manual.en_us.conf"
+       }
+       LanguageDefinition "{B7D18A2E4C6FF304}" {
+        Code "es_es"
+        StringTableRuntime "{3DBE539E57CB4216}Language/INF_manual.es_es.conf"
+       }
+       LanguageDefinition "{B7D18A2E4C6FF305}" {
+        Code "fr_fr"
+        StringTableRuntime "{F9AC8EF579534C84}Language/INF_manual.fr_fr.conf"
+       }
+       LanguageDefinition "{B7D18A2E4C6FF306}" {
+        Code "it_it"
+        StringTableRuntime "{C8BD749764734749}Language/INF_manual.it_it.conf"
+       }
+       LanguageDefinition "{B7D18A2E4C6FF307}" {
+        Code "ja_jp"
+        StringTableRuntime "{9ABA5B8EF80A4908}Language/INF_manual.ja_jp.conf"
+       }
+       LanguageDefinition "{B7D18A2E4C6FF308}" {
+        Code "ko_kr"
+        StringTableRuntime "{356C4A1FA9C943C7}Language/INF_manual.ko_kr.conf"
+       }
+       LanguageDefinition "{B7D18A2E4C6FF309}" {
+        Code "pl_pl"
+        StringTableRuntime "{B884F0950B764853}Language/INF_manual.pl_pl.conf"
+       }
+       LanguageDefinition "{B7D18A2E4C6FF30A}" {
+        Code "pt_br"
+        StringTableRuntime "{B2329682FCC146E1}Language/INF_manual.pt_br.conf"
+       }
+       LanguageDefinition "{B7D18A2E4C6FF30B}" {
+        Code "ru_ru"
+        StringTableRuntime "{2DA61A8FACD246E6}Language/INF_manual.ru_ru.conf"
+       }
+       LanguageDefinition "{B7D18A2E4C6FF30C}" {
+        Code "uk_ua"
+        StringTableRuntime "{D025CE947403486B}Language/INF_manual.uk_ua.conf"
+       }
+       LanguageDefinition "{B7D18A2E4C6FF30D}" {
+        Code "zh_cn"
+        StringTableRuntime "{E7DADDE168B5453C}Language/INF_manual.zh_cn.conf"
+       }
+      }
+     }
+    }
+   }
+  }
+  GameProjectConfig XBOX_ONE : PC {
+  }
+  GameProjectConfig XBOX_SERIES : PC {
+  }
+  GameProjectConfig PS4 : PC {
+  }
+  GameProjectConfig PS5 : PC {
+  }
+  GameProjectConfig HEADLESS : PC {
+  }
+ }
 }

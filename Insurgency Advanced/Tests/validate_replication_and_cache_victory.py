@@ -253,7 +253,8 @@ class ReplicationAndCacheVictory(unittest.TestCase):
         self.assertIn("INF_HasExtraObjectives()", hint)
 
     def test_private_rpc_results_stay_private_and_persistent_state_is_not_rpc_only(self):
-        self.assertEqual(CONTROLLER.count("RplRcver.Owner"), 2)
+        self.assertEqual(CONTROLLER.count("RplRcver.Owner"), 3)
+        self.assertIn("protected void INF_RpcCaptureStatus", CONTROLLER)
         self.assertNotIn("RplRcver.Broadcast", CONTROLLER)
         for kind, field in (("bool", "m_bCaptured"), ("int", "m_iQuestions"), ("bool", "m_bOfficer")):
             self.assertRegex(PRISONERS, r"\[RplProp[^\]]*\]\s+protected " + kind + " " + field)

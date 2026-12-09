@@ -8,6 +8,7 @@ class INF_ZoneCacheSite
 // Authoritative territory and site state; does not spawn or delete AI.
 class INF_ZoneStateSystem
 {
+	protected static const float COUNTERATTACK_NOTICE_MAX_DISTANCE = 750;
 	protected ref map<string, INS_AmbientPatrolZoneState> m_Cells = new map<string, INS_AmbientPatrolZoneState>();
 	protected ref array<ref INS_AmbientPatrolZoneState> m_Zones = {};
 	protected ref array<ref INF_ZoneCacheSite> m_Caches = {};
@@ -19,6 +20,7 @@ class INF_ZoneStateSystem
 	protected ref array<INS_AmbientPatrolZoneState> m_DefenderChecks = {};
 	protected ref array<INS_AmbientPatrolZoneState> m_Candidates = {};
 	protected ref array<INS_AmbientPatrolZoneState> m_Holds = {};
+	protected ref map<int, INS_AmbientPatrolZoneState> m_CaptureStatusZones = new map<int, INS_AmbientPatrolZoneState>();
 	protected ref array<INS_AmbientPatrolZoneState> m_Attacks = {};
 	protected ref INF_BlockPresence m_Presence;
 	protected float m_PlayerSampleAt = -1;
@@ -365,6 +367,7 @@ class INF_ZoneStateSystem
 	void Stop()
 	{
 		m_Stopped = true;
+		UpdateCaptureStatusPopups(null);
 		GetGame().GetCallqueue().Remove(ZoneTick);
 		GetGame().GetCallqueue().Remove(FlushPermanent);
 		m_Persistence.Flush();
@@ -388,6 +391,7 @@ class INF_ZoneStateSystem
 		// Upkeep keeps the loop awake only for prisoners while players are on; the sense check never does.
 		if (patrols && patrols.INF_StepUpkeep())
 			keepAlive = true;
+		UpdateCaptureStatusPopups(GetPresence());
 		if (keepAlive)
 			WakeLoop();
 	}
@@ -428,6 +432,68 @@ class INF_ZoneStateSystem
 			CheckCapture(state, presence, !state.m_bINFInboundWaiting);
 		}
 		return presence;
+	}
+
+	protected int CaptureStatus(INS_AmbientPatrolZoneState state)
+	{
+		if (state.m_bINFMarkedCleared || state.m_bINFPermanent || !state.m_bINFCaptureCandidate)
+			return INF_ECaptureStatus.NONE;
+		if (state.m_bINFInboundWaiting && !state.INF_IsCapturing())
+			return INF_ECaptureStatus.INBOUND;
+		if (state.m_bINFHintContested)
+			return INF_ECaptureStatus.CONTESTED;
+		if (state.INF_IsCapturing())
+			return INF_ECaptureStatus.CAPTURING;
+		return INF_ECaptureStatus.NONE;
+	}
+
+	protected void UpdateCaptureStatusPopups(INF_BlockPresence presence)
+	{
+		map<int, INS_AmbientPatrolZoneState> selected = new map<int, INS_AmbientPatrolZoneState>();
+		array<INS_AmbientPatrolZoneState> nearby = {};
+		if (presence)
+			CollectNearby(presence.m_Capturers, INF_BlockRules.PLAYER_CAPTURE_RADIUS, nearby);
+		foreach (INS_AmbientPatrolZoneState state : nearby)
+		{
+			if (CaptureStatus(state) == INF_ECaptureStatus.NONE)
+				continue;
+			for (int i = 0; i < presence.m_CapturerIDs.Count(); i++)
+			{
+				vector position = presence.m_Capturers[i];
+				if (!INF_BlockRules.InCaptureArea(state.m_vCenter, position))
+					continue;
+				int playerId = presence.m_CapturerIDs[i];
+				INS_AmbientPatrolZoneState current = selected.Get(playerId);
+				if (!current || vector.DistanceSqXZ(position, state.m_vCenter) < vector.DistanceSqXZ(position, current.m_vCenter))
+					selected.Set(playerId, state);
+			}
+		}
+
+		foreach (int playerId, INS_AmbientPatrolZoneState state : selected)
+		{
+			SCR_PlayerController controller = SCR_PlayerController.Cast(GetGame().GetPlayerManager().GetPlayerController(playerId));
+			if (!controller)
+				continue;
+			int status = CaptureStatus(state);
+			float holdMs;
+			float remainingMs;
+			if (status == INF_ECaptureStatus.CAPTURING)
+			{
+				holdMs = INF_BlockRules.CaptureHold(presence.CapturersInArea(state.m_vCenter));
+				remainingMs = holdMs * (1 - state.m_fINFCaptureProgress);
+			}
+			controller.INF_SendCaptureStatus(status, remainingMs, holdMs);
+		}
+
+		foreach (int playerId, INS_AmbientPatrolZoneState previous : m_CaptureStatusZones)
+		{
+			if (selected.Contains(playerId))
+				continue;
+			SCR_PlayerController controller = SCR_PlayerController.Cast(GetGame().GetPlayerManager().GetPlayerController(playerId));
+			if (controller)
+				controller.INF_SendCaptureStatus(INF_ECaptureStatus.NONE);
+		}
+		m_CaptureStatusZones = selected;
 	}
 
 	bool ReinforcementsSettled(INS_AmbientPatrolZoneState state)
@@ -631,13 +697,18 @@ class INF_ZoneStateSystem
 	void CheckCapture(INS_AmbientPatrolZoneState state, INF_BlockPresence presence, bool settled)
 	{
 		ObserveDefenders(state, presence);
+		state.m_bINFHintContested = false;
 		if (state.m_bINFMarkedCleared || GetGame().GetWorld().GetWorldTime() < state.m_fINFSpawnReadyAt)
 			return;
+		bool captureReady = (state.m_bEverHadLiving || state.m_bINFSpawnExhausted) && state.m_iINFPendingGroups == 0;
+		int capturers = presence.CapturersInArea(state.m_vCenter);
 		bool eligible = (state.m_bEverHadLiving || state.m_bINFSpawnExhausted) && state.m_iINFPendingGroups == 0
 			&& settled && presence.CanCapture(state.m_vCenter) && !INF_Defences.GuardsAlive(state, presence);
+		state.m_bINFHintContested = captureReady && capturers > 0
+			&& ((!settled && state.m_bINFInboundWaiting) || (settled && !eligible));
 		float previousProgress = state.m_fINFCaptureProgress;
 		bool captured = INF_BlockRules.AdvanceCaptureProgress(eligible, GetGame().GetWorld().GetWorldTime(),
-			state.m_fINFCaptureProgress, state.m_fINFCaptureUpdatedAt, presence.CapturersInArea(state.m_vCenter));
+			state.m_fINFCaptureProgress, state.m_fINFCaptureUpdatedAt, capturers);
 		if (captured)
 		{
 			// Confirm against fresh positions before committing the capture.
@@ -659,6 +730,19 @@ class INF_ZoneStateSystem
 			state.m_bINFPermanent = !attacks || !attacks.INF_CommitCapture(state);
 		}
 		CompleteCapture(state);
+		NotifyCaptureCompleted(state, presence);
+	}
+
+	protected void NotifyCaptureCompleted(INS_AmbientPatrolZoneState state, INF_BlockPresence presence)
+	{
+		for (int i = 0; i < presence.m_CapturerIDs.Count(); i++)
+		{
+			if (!INF_BlockRules.InCaptureArea(state.m_vCenter, presence.m_Capturers[i]))
+				continue;
+			SCR_PlayerController controller = SCR_PlayerController.Cast(GetGame().GetPlayerManager().GetPlayerController(presence.m_CapturerIDs[i]));
+			if (controller)
+				controller.INF_SendCaptureStatus(INF_ECaptureStatus.CAPTURED);
+		}
 	}
 
 	void AttackStarted(INS_AmbientPatrolZoneState state)
@@ -668,6 +752,7 @@ class INF_ZoneStateSystem
 		state.m_bINFAttackActive = true;
 		state.m_bReadyToRespawn = false;
 		state.m_fINFRetakeSince = -1;
+		NotifyCounterattackStarted(state);
 		NotifyChanged(state);
 	}
 
@@ -720,6 +805,24 @@ class INF_ZoneStateSystem
 		state.m_bEverHadLiving = true;
 		state.INF_ResetCapture();
 		NotifyChanged(state);
+	}
+
+	protected void NotifyCounterattackStarted(INS_AmbientPatrolZoneState state)
+	{
+		array<int> playerIds = {};
+		GetGame().GetPlayerManager().GetPlayers(playerIds);
+		foreach (int playerId : playerIds)
+		{
+			IEntity player = GetGame().GetPlayerManager().GetPlayerControlledEntity(playerId);
+			if (!player)
+				continue;
+			float distanceSq = vector.DistanceSqXZ(player.GetOrigin(), state.m_vCenter);
+			if (distanceSq > COUNTERATTACK_NOTICE_MAX_DISTANCE * COUNTERATTACK_NOTICE_MAX_DISTANCE)
+				continue;
+			SCR_PlayerController controller = SCR_PlayerController.Cast(GetGame().GetPlayerManager().GetPlayerController(playerId));
+			if (controller)
+				controller.INF_SendCaptureStatus(INF_ECaptureStatus.RETAKING);
+		}
 	}
 
 	void AttackEnded(INS_AmbientPatrolZoneState state, bool hadLiving, bool defeated)

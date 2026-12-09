@@ -375,10 +375,16 @@ modded class INS_IntelManager
 			if (!discoveryReady)
 			{
 				m_bINFCaptureCountsReady = false;
+				string initialCampTitle = "#INF-Objective-CampsInit";
+				if (!m_bINFRequireCamps)
+					initialCampTitle = "#INF-Objective-CampsInitOptional";
+				string initialZoneTitle = "#INF-Objective-ZonesInit";
+				if (!m_bINFRequireZones)
+					initialZoneTitle = "#INF-Objective-ZonesInitOptional";
 				m_INFCampTask = INF_UpdateCaptureTask(m_INFCampTask, "INF_CaptureHostileCamps",
-					"Camps - initialising" + INF_OptionalTag(m_bINFRequireCamps), patrols.INF_GetStartupStatus());
+					initialCampTitle, patrols.INF_GetStartupStatus());
 				m_INFZoneTask = INF_UpdateCaptureTask(m_INFZoneTask, "INF_CaptureHostileZones",
-					"Zones - initialising" + INF_OptionalTag(m_bINFRequireZones), "Discovered building zones are playable while terrain discovery continues. Final capture-zone counts appear after camp/cache placement finishes.");
+					initialZoneTitle, "#INF-Objective-ZonesInitDescription");
 			}
 		}
 		if (!discoveryReady)
@@ -400,12 +406,18 @@ modded class INS_IntelManager
 
 		if (m_bINFCacheObjective)
 		{
+			string campTitle = "#INF-Objective-Camps";
+			if (!m_bINFRequireCamps)
+				campTitle = "#INF-Objective-CampsOptional";
+			string zoneTitle = "#INF-Objective-Zones";
+			if (!m_bINFRequireZones)
+				zoneTitle = "#INF-Objective-ZonesOptional";
 			m_INFCampTask = INF_UpdateCaptureTask(m_INFCampTask, "INF_CaptureHostileCamps",
-				string.Format("Captured %1/%2 Camps%3", m_iINFCampsCaptured, m_iINFCampsTotal, INF_OptionalTag(m_bINFRequireCamps)),
-				"Capture woodland camp squares on foot. Yellow is capturing; orange means a counterattack is pending or active. Secure the square permanently (green) to transfer camp ownership and complete its objective.");
+				campTitle,
+				"#INF-Objective-CampsDescription", {m_iINFCampsCaptured.ToString(), m_iINFCampsTotal.ToString()});
 			m_INFZoneTask = INF_UpdateCaptureTask(m_INFZoneTask, "INF_CaptureHostileZones",
-				string.Format("Captured %1/%2 Zones%3", m_iINFZonesCaptured, m_iINFZonesTotal, INF_OptionalTag(m_bINFRequireZones)),
-				"Capture every non-camp 100m building/cache square. Each square counts once. Capture credit is retained for this mission even if a counterattack retakes the zone.");
+				zoneTitle,
+				"#INF-Objective-ZonesDescription", {m_iINFZonesCaptured.ToString(), m_iINFZonesTotal.ToString()});
 			INF_UpdateOfficerTask(patrols);
 		}
 		{
@@ -423,20 +435,15 @@ modded class INS_IntelManager
 			states = patrols.INF_GetZoneStates();
 		if (!states || !states.OfficersEnabled())
 			return;
+		string officerTitle = "#INF-Objective-Officers";
+		if (!m_bINFRequireOfficers)
+			officerTitle = "#INF-Objective-OfficersOptional";
 		m_INFOfficerTask = INF_UpdateCaptureTask(m_INFOfficerTask, "INF_NeutraliseOfficers",
-			string.Format("Officers remaining: %1%2", states.OfficerCount(), INF_OptionalTag(m_bINFRequireOfficers)),
-			"Enemy officers hold zones marked with a gold border. Kill or capture each one; searching or questioning a secured officer gives better intel odds. His zone is ordinary again once he is down.");
+			officerTitle,
+			"#INF-Objective-OfficersDescription", {states.OfficerCount().ToString()});
 	}
 
-	// Objectives the mission does not require for completion are flagged in their titles.
-	protected string INF_OptionalTag(bool required)
-	{
-		if (required)
-			return string.Empty;
-		return " (Optional)";
-	}
-
-	protected SCR_Task INF_UpdateCaptureTask(SCR_Task task, string id, string title, string description)
+	protected SCR_Task INF_UpdateCaptureTask(SCR_Task task, string id, string title, string description, array<LocalizedString> titleParams = null)
 	{
 		SCR_TaskSystem taskSystem = SCR_TaskSystem.GetInstance();
 		if (!taskSystem)
@@ -454,8 +461,25 @@ modded class INS_IntelManager
 			Print("[INF_Objectives] Cannot create objective: " + id, LogLevel.ERROR);
 			return null;
 		}
-		if (task.GetTaskName() != title)
-			task.SetTaskName(title);
+		array<LocalizedString> previousParams;
+		string previousTitle = task.GetTaskName(previousParams);
+		int previousCount;
+		int nextCount;
+		if (previousParams)
+			previousCount = previousParams.Count();
+		if (titleParams)
+			nextCount = titleParams.Count();
+		bool titleChanged = previousTitle != title || previousCount != nextCount;
+		if (!titleChanged)
+		{
+			for (int i = 0; i < nextCount; i++)
+			{
+				if (previousParams[i] != titleParams[i])
+					titleChanged = true;
+			}
+		}
+		if (titleChanged)
+			task.SetTaskName(title, titleParams);
 		if (task.GetTaskDescription() != description)
 			task.SetTaskDescription(description);
 		if (assignPlayers)
@@ -698,7 +722,7 @@ modded class INS_IntelManager
 	{
 		if (!m_bINFDebugCampMarkers)
 			return;
-		INF_PlaceDebugMarker(worldX, worldZ, string.Format("[DBG CAMP %1]", campIndex + 1), m_aINFCampDebugMarkers, "fortification");
+		INF_PlaceDebugMarker(worldX, worldZ, WidgetManager.Translate("#INF-Debug-Camp", (campIndex + 1).ToString()), m_aINFCampDebugMarkers, "fortification");
 	}
 
 	override protected void BroadcastDebugMarkers()
@@ -720,7 +744,7 @@ modded class INS_IntelManager
 		}
 		if (!m_bINFDebugCachesEnabled)
 			return;
-		INF_PlaceDebugMarker(worldX, worldZ, string.Format("[DBG CACHE %1]", cacheIndex + 1), m_aDebugMarkers, "objective-marker");
+		INF_PlaceDebugMarker(worldX, worldZ, WidgetManager.Translate("#INF-Debug-Cache", (cacheIndex + 1).ToString()), m_aDebugMarkers, "objective-marker");
 	}
 
 	protected void INF_RefreshBaseMarkers()
@@ -762,7 +786,7 @@ modded class INS_IntelManager
 				positions.Insert(pos);
 				string name = point.GetSpawnPointName();
 				if (name.IsEmpty())
-					name = "Base";
+					name = WidgetManager.Translate("#INF-Name-Base");
 				names.Insert(name);
 				kinds.Insert(kind);
 				basePoints.Insert(point);
@@ -1548,8 +1572,8 @@ modded class INS_IntelManager
 	{
 		if (INF_ZoneEditorContext.Grid(GetOwner()) && INF_HasExtraObjectives() && destroyed >= total)
 		{
-			SCR_HintManagerComponent.ShowCustomHint("All weapon caches destroyed. Complete the remaining capture objectives.",
-				"Caches Destroyed", 8);
+			SCR_HintManagerComponent.ShowCustomHint(WidgetManager.Translate("#INF-Objective-CachesDestroyedHint"),
+				WidgetManager.Translate("#INF-Objective-CachesDestroyedTitle"), 8);
 			return;
 		}
 		super.ShowCacheDestroyedHint(destroyed, total);
@@ -1588,11 +1612,15 @@ modded class INS_IntelManager
 
 	protected void INF_UpdateCacheObjective()
 	{
-		string title = "Caches - initialising";
+		string title = "#INF-Objective-CachesInit";
+		array<LocalizedString> titleParams;
 		if (m_bINFIntelLoaded)
-			title = string.Format("Destroyed %1/%2 Caches", m_iCachesDestroyed, m_aCacheEntities.Count());
-		string description = "Search hostile bodies for intel. Use the marker hints on the map to locate and destroy hostile weapon caches. Gathering more intel narrows down their locations.";
+		{
+			title = "#INF-Objective-Caches";
+			titleParams = {m_iCachesDestroyed.ToString(), m_aCacheEntities.Count().ToString()};
+		}
+		string description = "#INF-Objective-CachesDescription";
 
-		m_INFCacheTask = INF_UpdateCaptureTask(m_INFCacheTask, "INF_DestroyHostileCaches", title, description);
+		m_INFCacheTask = INF_UpdateCaptureTask(m_INFCacheTask, "INF_DestroyHostileCaches", title, description, titleParams);
 	}
 }

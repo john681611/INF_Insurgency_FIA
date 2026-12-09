@@ -120,8 +120,8 @@ class INF_IntelSourceEditorAttribute : SCR_BaseEditorAttribute
 
 	override int GetEntries(notnull array<ref SCR_BaseEditorAttributeEntry> outEntries)
 	{
-		outEntries.Insert(new SCR_BaseEditorAttributeEntryText("Search body and questioning"));
-		outEntries.Insert(new SCR_BaseEditorAttributeEntryText("Questioning only"));
+		outEntries.Insert(new SCR_BaseEditorAttributeEntryText(WidgetManager.Translate("#INF-Editor-IntelSource-BodyAndQuestioning")));
+		outEntries.Insert(new SCR_BaseEditorAttributeEntryText(WidgetManager.Translate("#INF-Editor-IntelSource-QuestioningOnly")));
 		return outEntries.Count();
 	}
 }
@@ -232,10 +232,10 @@ class INF_SiteStrengthEditorAttribute : SCR_BaseEditorAttribute
 
 	override int GetEntries(notnull array<ref SCR_BaseEditorAttributeEntry> outEntries)
 	{
-		outEntries.Insert(new SCR_BaseEditorAttributeEntryText("1x"));
-		outEntries.Insert(new SCR_BaseEditorAttributeEntryText("2x"));
-		outEntries.Insert(new SCR_BaseEditorAttributeEntryText("3x"));
-		outEntries.Insert(new SCR_BaseEditorAttributeEntryText("4x"));
+		outEntries.Insert(new SCR_BaseEditorAttributeEntryText(WidgetManager.Translate("#INF-Editor-SiteStrength-1x")));
+		outEntries.Insert(new SCR_BaseEditorAttributeEntryText(WidgetManager.Translate("#INF-Editor-SiteStrength-2x")));
+		outEntries.Insert(new SCR_BaseEditorAttributeEntryText(WidgetManager.Translate("#INF-Editor-SiteStrength-3x")));
+		outEntries.Insert(new SCR_BaseEditorAttributeEntryText(WidgetManager.Translate("#INF-Editor-SiteStrength-4x")));
 		return outEntries.Count();
 	}
 }

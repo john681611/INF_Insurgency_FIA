@@ -145,7 +145,7 @@ class GMMarkerContracts(unittest.TestCase):
         config = (ROOT / "Configs/Editor/AttributeLists/Edit.conf").read_text()
         attribute = (ROOT / "Scripts/Game/INF_DebugCampMarkersEditorAttribute.c").read_text()
         source = (ROOT / "Scripts/Game/INF_CacheObjective.c").read_text()
-        self.assertIn('Name "Debug: Show Camp Locations"', config)
+        self.assertIn('Name "#INF-Editor-DebugCampLocations-Name"', config)
         self.assertIn("INF_DebugCampMarkersEditorAttribute", config)
         self.assertIn("AttributePrefab_Checkbox.layout", config)
         self.assertIn("INF_GetDebugMarkersForPlayer(editor.GetPlayerID(), UsesCampLayer())", attribute)
@@ -161,6 +161,51 @@ class GMMarkerContracts(unittest.TestCase):
         self.assertIn("INF_ClearLocalDebugMarkers(m_aINFCampDebugMarkers)", clear)
         self.assertNotIn("m_aDebugMarkers", clear)
 
+    def test_editor_localization_covers_all_languages_and_ui_references(self):
+        language_codes = (
+            "cs_cz", "de_de", "en_us", "es_es", "fr_fr", "it_it", "ja_jp",
+            "ko_kr", "pl_pl", "pt_br", "ru_ru", "uk_ua", "zh_cn",
+        )
+        table = (ROOT / "Language/INF_editor.st").read_text(encoding="utf-8")
+        edit = (ROOT / "Configs/Editor/AttributeLists/Edit.conf").read_text()
+        category = (ROOT / "Configs/Editor/AttributeCategories/InsurgencyAdvanced.conf").read_text()
+        attributes = (ROOT / "Scripts/Game/INF_ZoneEditorAttributes.c").read_text()
+
+        for value in re.findall(r'^\s*(?:Name|Description) "([^"]+)"', edit + category, re.M):
+            self.assertTrue(value.startswith("#INF-Editor-"), value)
+
+        items = re.findall(r'CustomStringTableItem "\{[0-9A-F]{16}\}" \{(.*?)\n  \}', table, re.S)
+        entries = {}
+        for item in items:
+            key_match = re.search(r'Id "([^"]+)"', item)
+            self.assertIsNotNone(key_match)
+            key = key_match.group(1)
+            self.assertNotIn(key, entries)
+            targets = dict(re.findall(r'Target_([a-z]{2}_[a-z]{2}) "([^"]*)"', item))
+            self.assertEqual(set(targets), set(language_codes), key)
+            self.assertTrue(all(targets.values()), key)
+            entries[key] = targets
+
+        references = set(re.findall(r'"#(INF-Editor-[A-Za-z0-9-]+)"', edit + category + attributes))
+        self.assertEqual(references, set(entries))
+        self.assertIn(
+            "Prisoner Questioning Intel Chance (%)",
+            entries["INF-Editor-QuestioningChance-Name"]["en_us"],
+        )
+        self.assertIn(
+            "Search body and questioning",
+            entries["INF-Editor-IntelSource-BodyAndQuestioning"]["en_us"],
+        )
+        self.assertIn("WidgetManager.Translate", attributes)
+
+        meta_ids = []
+        for suffix in ("st", *(f"{language}.conf" for language in language_codes)):
+            meta = (ROOT / f"Language/INF_editor.{suffix}.meta").read_text()
+            match = re.search(r'Name "\{([0-9A-F]{16})\}', meta)
+            self.assertIsNotNone(match, suffix)
+            meta_ids.append(match.group(1))
+        self.assertEqual(len(meta_ids), len(set(meta_ids)))
+
     def test_camp_debug_includes_dormant_sites_without_cache_assignment(self):
         source = (ROOT / "Scripts/Game/INF_CacheObjective.c").read_text()
         broadcast = source.split("protected void INF_SendDebugMarkerSnapshot(", 1)[1].split(
@@ -174,8 +219,8 @@ class GMMarkerContracts(unittest.TestCase):
         self.assertNotIn("m_bActive", broadcast)
         self.assertNotIn("m_bINFMarkedCleared", broadcast)
         self.assertNotIn("IsCacheSite", broadcast)
-        self.assertIn('"[DBG CAMP %1]"', source)
-        self.assertIn('"[DBG CACHE %1]"', source)
+        self.assertIn('WidgetManager.Translate("#INF-Debug-Camp", (campIndex + 1).ToString())', source)
+        self.assertIn('WidgetManager.Translate("#INF-Debug-Cache", (cacheIndex + 1).ToString())', source)
         refresh = source.split("protected void INF_RefreshDebugMarkers()", 1)[1].split(
             "bool INF_GetDebugMarkersForPlayer(", 1)[0]
         self.assertIn("m_aINFDebugSubscribers", refresh)

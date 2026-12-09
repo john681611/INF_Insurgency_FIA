@@ -94,11 +94,11 @@ class PrisonerAccountability(unittest.TestCase):
     def test_global_message_names_the_offender_and_only_follows_an_actual_strike(self):
         callback = SOURCE.split("protected void OnCapturedDamage(", 1)[1].split(
             "protected void Respond(", 1)[0]
-        self.assertIn("The Flying Spaghetti Monster is displeased with %1 for harming a prisoner. R'amen.", callback)
+        self.assertIn('BroadcastPrisonerWarning("#INF-Prisoner-AbusePenalty", offenderName)', callback)
         self.assertIn("players.GetPlayerName(attackerID)", callback)
         self.assertIn("players.GetPlayers(recipients)", callback)
         self.assertIn("foreach (int playerID : recipients)", callback)
-        self.assertIn("player.INF_SendPrisonerResponse(message)", callback)
+        self.assertIn("player.INF_SendPrisonerResponse(message, offenderName)", callback)
         self.assertLess(callback.index("INF_Spawn.Prefab("), callback.index("damage.Kill("))
         self.assertLess(callback.index("damage.Kill("), callback.index("players.GetPlayers("))
         self.assertIn("lightning resource failed to load", callback)

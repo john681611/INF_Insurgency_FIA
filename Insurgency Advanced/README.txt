@@ -32,6 +32,31 @@ The native menu requires section > subcategory > document; placing entries
 directly in a top-level section produces an unresponsive section button.
 The single source for concise player guidance is:
   Configs\FieldManual\FieldManualConfigRoot.conf
+
+Localization
+Addon-owned capture popups, prisoner actions/replies and medical guidance,
+prisoner accountability warnings, camp/body search labels, mission objectives,
+startup hints, Field Manual and in-game GM controls support all 13 game languages:
+Czech, German, English, Spanish, French, Italian, Japanese, Korean, Polish,
+Brazilian Portuguese, Russian, Ukrainian and Simplified Chinese.
+Each client uses its own game language. The server sends localization keys and
+native task parameters, not pre-translated objective counts or prisoner replies.
+Proper names, saved camp/base names and callsigns remain shared mission names.
+Developer logs, Workbench-only attributes and this README remain English;
+inherited text from other addons remains the responsibility of those addons.
+
+Edit Language\INF_localization.st (gameplay), INF_manual.st (Field Manual) or
+INF_editor.st (in-game GM settings) in the String Editor. English is the baseline;
+all registered languages must have a nonempty entry with matching placeholders.
+These are initial translations; native-speaker review and in-game checks of
+long text and CJK fonts are recommended before release.
+Regenerate the checked-in runtime tables after edits:
+  python Tools\export_string_table.py
+Check exports without changing them:
+  python Tools\export_string_table.py --check
+Language resources are registered in addon.gproj, with console configurations
+inheriting the PC registration. Localization adds no recurring timer or gameplay
+scan; capture timing still uses the existing zone tick.
 Refer to these pages when explaining the mission. Keep activation rules,
 travel-efficiency settings, spawn budgets, probabilities and GM-only debug
 details out of player-facing text. Technical maintenance notes remain here
@@ -233,6 +258,19 @@ Capture is a 0-1 progress value advanced every two seconds: each eligible step a
 elapsed time divided by the current hold (10 s, 20% shorter per extra player in
 the area, 2 s minimum), and any failed condition drains it at the single-player
 rate. Steps are clamped to five seconds so a stalled tick cannot complete a hold.
+Nearby on-foot players get a persistent top-screen popup while capturing or
+contested; the capture popup includes a progress bar and clears when they leave
+the capture area or capture ends. Purple zones instead show "ENEMY DEFENDERS ARE
+APPROACHING". Successful capture shows nearby on-foot players "POSITION CAPTURED"
+for five seconds; becoming permanently secured adds no separate message.
+A counterattack launch warns players within
+750m of its position for five seconds. Cache destruction is not a
+capture-status event.
+Overlapping capture areas show the nearest eligible zone's status, selected once
+per player on the existing zone tick. Leaving, death or entering a vehicle clears
+the persistent status. Capture timing refreshes on that tick when player numbers
+change; unchanged non-capture statuses send no repeated RPCs. Five-second notices
+temporarily override the status, which resumes on the first tick after expiry.
 Unresolved cells remain eligible after AI deactivation; permanent cells leave
 the work set. Checks run at one second near potential captures and two seconds
 otherwise, sleeping without connected players and waking on connection/activity.

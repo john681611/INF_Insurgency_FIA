@@ -542,6 +542,7 @@ modded class INS_AmbientPatrolZoneState
 	int m_iINFActivationGeneration;
 	float m_fINFCaptureProgress;
 	float m_fINFCaptureUpdatedAt = -1;
+	bool m_bINFHintContested;
 
 	bool m_bINFMarkedCleared;
 	bool m_bINFCaptureCandidate;
@@ -887,7 +888,7 @@ modded class INS_AmbientPatrolManager
 		INS_IntelManager intel = INF_ZoneEditorContext.Intel(GetOwner());
 		if (!intel)
 		{
-			m_sINFStartupFailure = "Mission initialisation is blocked: intel manager missing. An administrator needs to check the server log.";
+			m_sINFStartupFailure = "#INF-Startup-IntelMissing";
 			Print("[INF_Zones] Intel manager missing; cannot initialise progressive zones.", LogLevel.ERROR);
 			return;
 		}
@@ -901,7 +902,7 @@ modded class INS_AmbientPatrolManager
 			areas.INF_BindZoneStates(m_INFZoneStates);
 		if (!m_INFZoneStates.IsPersistenceReady())
 		{
-			m_sINFStartupFailure = "Territory save recovery failed. An administrator needs to check the server log and saved snapshots.";
+			m_sINFStartupFailure = "#INF-Startup-RecoveryFailed";
 			return;
 		}
 		m_INFDefences = new INF_Defences();
@@ -941,7 +942,7 @@ modded class INS_AmbientPatrolManager
 		bool blocked;
 		if (m_bINFCampsReady)
 		{
-			status = "Mission ready. Camps, caches and objectives are initialised. Check your tasks.";
+			status = "#INF-Startup-ReadyStatus";
 			GetGame().GetCallqueue().Remove(INF_PublishStartupProgress);
 		}
 		else if (!failure.IsEmpty())
@@ -950,7 +951,7 @@ modded class INS_AmbientPatrolManager
 			blocked = true;
 		}
 		else
-			status = "Initialising mission systems. Camps, caches and objectives will be ready shortly.";
+			status = "#INF-Startup-Initialising";
 		if (status == m_sINFStartupStatus && blocked == m_bINFStartupBlocked)
 			return;
 		m_sINFStartupStatus = status;
@@ -980,7 +981,7 @@ modded class INS_AmbientPatrolManager
 			float now = GetGame().GetWorld().GetWorldTime();
 			if (m_bINFStartupBlocked && now >= m_fINFNextStartupHint)
 			{
-				SCR_HintManagerComponent.ShowCustomHint(m_sINFStartupStatus, "Mission initialisation", 8);
+				SCR_HintManagerComponent.ShowCustomHint(WidgetManager.Translate(m_sINFStartupStatus), WidgetManager.Translate("#INF-Startup-Title"), 8);
 				m_fINFNextStartupHint = now + 30000;
 			}
 			return;
@@ -988,14 +989,14 @@ modded class INS_AmbientPatrolManager
 		if (m_bINFSawStartup && !m_bINFReadyHinted)
 		{
 			m_bINFReadyHinted = true;
-			SCR_HintManagerComponent.ShowCustomHint("Everything is initialised and ready to play.", "Mission ready", 8);
+			SCR_HintManagerComponent.ShowCustomHint(WidgetManager.Translate("#INF-Startup-ReadyHint"), WidgetManager.Translate("#INF-Startup-ReadyTitle"), 8);
 		}
 		if (!m_bINFPoolReady)
 			m_bINFSawPoolPending = true;
 		else if (m_bINFSawPoolPending && !m_bINFPoolHinted)
 		{
 			m_bINFPoolHinted = true;
-			SCR_HintManagerComponent.ShowCustomHint("Camp search complete. The next start will be quicker.", "Camp search", 8);
+			SCR_HintManagerComponent.ShowCustomHint(WidgetManager.Translate("#INF-Startup-CampSearchHint"), WidgetManager.Translate("#INF-Startup-CampSearchTitle"), 8);
 		}
 		// Camps and pool are both ready, so nothing further to hint.
 		if (m_bINFPoolReady)
@@ -1075,7 +1076,7 @@ modded class INS_AmbientPatrolManager
 		}
 		if (!m_INFZoneStates.RestorePermanentCamps())
 		{
-			m_sINFStartupFailure = "Restoring secured territory is pending. An administrator needs to check camp ownership and territory recovery errors in the server log.";
+			m_sINFStartupFailure = "#INF-Startup-RecoveryPending";
 			return;
 		}
 		m_INFZoneStates.AssignOfficers(!m_sINFOfficerPrefab.IsEmpty());

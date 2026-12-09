@@ -12,7 +12,7 @@ SCR_ChimeraCharacter : "{37578B1666981FCE}Prefabs/Characters/Core/Character_Base
       "LowerTorso"
      }
      UIInfo UIInfo "{68B0FED87E66D35A}" {
-      Name "Search for Intel"
+      Name "#INF-Action-SearchIntel"
      }
      VisibilityRange 2
      Duration 2
@@ -22,7 +22,7 @@ SCR_ChimeraCharacter : "{37578B1666981FCE}Prefabs/Characters/Core/Character_Base
       "LowerTorso"
      }
      UIInfo UIInfo "{6AA19CB200000502}" {
-      Name "Capture Prisoner"
+      Name "#INF-Prisoner-CaptureAction"
      }
      VisibilityRange 2
      Duration 3
@@ -32,7 +32,7 @@ SCR_ChimeraCharacter : "{37578B1666981FCE}Prefabs/Characters/Core/Character_Base
       "LowerTorso"
      }
      UIInfo UIInfo "{6AA19CB200000504}" {
-      Name "Question Prisoner"
+      Name "#INF-Prisoner-QuestionAction"
      }
      VisibilityRange 2
      Duration 3

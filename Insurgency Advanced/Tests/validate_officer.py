@@ -16,6 +16,7 @@ MORTAR = (SCRIPTS / "INF_MortarBattery.c").read_text()
 VEHICLES = (SCRIPTS / "INF_ZoneVehicles.c").read_text()
 MODE = (ROOT / "Prefabs" / "MP" / "Modes" / "InsurgencyAdvanced" / "GameMode_InsurgencyAdvanced.et").read_text()
 MANUAL = (ROOT / "Configs" / "FieldManual" / "FieldManualConfigRoot.conf").read_text()
+MANUAL_TABLE = (ROOT / "Language" / "INF_manual.st").read_text(encoding="utf-8")
 PREFAB = "{5117311FB822FD1F}Prefabs/Characters/Factions/OPFOR/USSR_Army/Character_USSR_Officer.et"
 
 
@@ -124,9 +125,12 @@ class Officers(unittest.TestCase):
     def test_field_manual_describes_officers_without_numbers(self):
         for text in ("Enemy officers", "gold border", "Gold border - An enemy officer commands the area.",
                      "interrogated more deeply", "keep him alive"):
-            self.assertIn(text, MANUAL)
+            self.assertIn(text, MANUAL_TABLE)
+        self.assertIn("#INF-Manual-Intel-Officers-Text1", MANUAL)
+        self.assertIn("#INF-Manual-Intel-Officers-Text2", MANUAL)
         for text in ("50%", "75%", "three times", "fifty", "four-man", "mortar", "vehicle"):
-            self.assertNotIn(text, MANUAL.split("Enemy officers", 1)[1].split("Read the map", 1)[0])
+            self.assertNotIn(text, MANUAL_TABLE.split('Id "INF-Manual-Intel-Officers-Text1"', 1)[1]
+                             .split("CustomStringTableItem", 1)[0])
 
 
 if __name__ == "__main__":

@@ -100,8 +100,8 @@ class CaptureObjectives(unittest.TestCase):
     def test_task_style_and_late_join_assignment(self):
         self.assertIn('"INF_CaptureHostileCamps"', INTEL)
         self.assertIn('"INF_CaptureHostileZones"', INTEL)
-        self.assertIn('"Captured %1/%2 Camps%3"', INTEL)
-        self.assertIn('"Captured %1/%2 Zones%3"', INTEL)
+        self.assertIn('"#INF-Objective-Camps"', INTEL)
+        self.assertIn('"#INF-Objective-Zones"', INTEL)
         helper = INTEL.split("protected SCR_Task INF_UpdateCaptureTask", 1)[1].split(
             "protected bool INF_CanCompleteMission", 1)[0]
         self.assertIn("SCR_TaskSystem.GetTaskFromTaskID(id, false)", helper)
@@ -109,7 +109,8 @@ class CaptureObjectives(unittest.TestCase):
         self.assertIn("SCR_ETaskOwnership.EVERYONE", helper)
         self.assertIn("SCR_ETaskVisibility.EVERYONE", helper)
         self.assertIn("SCR_ETaskUIVisibility.LIST_ONLY", helper)
-        self.assertIn("task.GetTaskName() != title", helper)
+        self.assertIn("previousTitle != title || previousCount != nextCount", helper)
+        self.assertIn("previousParams[i] != titleParams[i]", helper)
         join = INTEL.split("override void OnPlayerRegistered(int playerId)", 1)[1].split(
             "protected void INF_AssignObjective", 1)[0]
         for task in ("m_INFCacheTask", "m_INFCampTask", "m_INFZoneTask", "m_INFOfficerTask"):
@@ -165,9 +166,9 @@ class CaptureObjectives(unittest.TestCase):
             "protected SCR_Task INF_UpdateCaptureTask", 1)[0]
         self.assertNotIn("|| !m_bINFIntelLoaded", update)
         self.assertLess(update.index("INF_UpdateCacheObjective()"), update.index("if (!discoveryReady)"))
-        self.assertIn('"Camps - initialising"', update)
-        self.assertIn('"Zones - initialising"', update)
-        self.assertIn('string title = "Caches - initialising"', INTEL)
+        self.assertIn('"#INF-Objective-CampsInit"', update)
+        self.assertIn('"#INF-Objective-ZonesInit"', update)
+        self.assertIn('string title = "#INF-Objective-CachesInit"', INTEL)
         self.assertIn("if (m_bINFIntelLoaded)", INTEL)
         self.assertIn("m_bINFCaptureCountsReady = false", update)
         self.assertIn("!m_bINFIntelLoaded || !INF_CacheRosterComplete()", INTEL)

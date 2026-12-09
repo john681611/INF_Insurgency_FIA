@@ -82,8 +82,8 @@ class CampSelectionAndWaves(unittest.TestCase):
 
     def test_prisoner_action_labels(self):
         prisoner = (ROOT / "Scripts/Game/INF_Prisoners.c").read_text()
-        self.assertIn('outName = "Capture Prisoner"', prisoner)
-        self.assertIn('outName = "Question Prisoner"', prisoner)
+        self.assertIn('outName = WidgetManager.Translate("#INF-Prisoner-CaptureAction")', prisoner)
+        self.assertIn('outName = WidgetManager.Translate("#INF-Prisoner-QuestionAction")', prisoner)
         self.assertNotIn('"Capture AI"', prisoner)
 
 

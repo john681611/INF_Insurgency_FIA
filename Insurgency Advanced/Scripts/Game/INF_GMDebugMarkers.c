@@ -4,6 +4,25 @@ enum INF_EDebugMarkerLayers
 	CAMPS = 2
 }
 
+enum INF_ECaptureStatus
+{
+	NONE = 0,
+	CAPTURING = 1,
+	CONTESTED,
+	RETAKING,
+	INBOUND,
+	CAPTURED
+}
+
+enum INF_ECaptureStatusPopupPriority
+{
+	CONTESTED = 997,
+	CAPTURING = 998,
+	RETAKING = 999,
+	INBOUND = 996,
+	CAPTURED = 995
+}
+
 modded class SCR_MapMarkerManagerComponent
 {
 	// One-shot colour for the next inserted marker. A server marker is broadcast inside InsertStaticMarker, so a colour
@@ -75,18 +94,18 @@ class INF_DebugMarkerAccess
 
 modded class SCR_PlayerController
 {
-	void INF_SendPrisonerResponse(string message)
+	void INF_SendPrisonerResponse(string message, string param = "")
 	{
 		if (!Replication.IsServer())
 			return;
 		if (GetPlayerId() == SCR_PlayerController.GetLocalPlayerId())
-			INF_RpcPrisonerResponse(message);
+			INF_RpcPrisonerResponse(message, param);
 		else
-			Rpc(INF_RpcPrisonerResponse, message);
+			Rpc(INF_RpcPrisonerResponse, message, param);
 	}
 
 	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
-	protected void INF_RpcPrisonerResponse(string message)
+	protected void INF_RpcPrisonerResponse(string message, string param)
 	{
 		if (GetPlayerId() != SCR_PlayerController.GetLocalPlayerId())
 			return;
@@ -95,10 +114,150 @@ modded class SCR_PlayerController
 		{
 			// A shown hint of equal or higher priority would reject this one; hiding first makes the response always replace it.
 			SCR_HintManagerComponent.HideHint();
-			SCR_HintManagerComponent.ShowCustomHint(message, "Prisoner", 10);
+			SCR_HintManagerComponent.ShowCustomHint(WidgetManager.Translate(message, param), WidgetManager.Translate("#INF-Prisoner-Title"), 10);
 		}
 		else
 			Print("[INF_Prisoners] Cannot show prisoner response: hint manager missing. " + message, LogLevel.ERROR);
+	}
+
+	protected int m_iINFSentCaptureStatus = -1;
+	protected float m_fINFCaptureNoticeUntil;
+
+	void INF_SendCaptureStatus(int status, float remainingMs = 0, float holdMs = 0)
+	{
+		if (!Replication.IsServer())
+			return;
+		if (status < INF_ECaptureStatus.NONE || status > INF_ECaptureStatus.CAPTURED)
+		{
+			Print("[INF_CaptureStatus] Refusing invalid capture status.", LogLevel.WARNING);
+			return;
+		}
+
+		float now = GetGame().GetWorld().GetWorldTime();
+		if (status == INF_ECaptureStatus.RETAKING || status == INF_ECaptureStatus.CAPTURED)
+		{
+			m_fINFCaptureNoticeUntil = now + 5000;
+			m_iINFSentCaptureStatus = -1;
+		}
+		else
+		{
+			if (now < m_fINFCaptureNoticeUntil)
+				return;
+			if (status == m_iINFSentCaptureStatus && status != INF_ECaptureStatus.CAPTURING)
+				return;
+			m_iINFSentCaptureStatus = status;
+		}
+
+		if (GetPlayerId() == SCR_PlayerController.GetLocalPlayerId())
+			INF_RpcCaptureStatus(status, remainingMs, holdMs);
+		else
+			Rpc(INF_RpcCaptureStatus, status, remainingMs, holdMs);
+	}
+
+	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
+	protected void INF_RpcCaptureStatus(int status, float remainingMs, float holdMs)
+	{
+		if (GetPlayerId() != SCR_PlayerController.GetLocalPlayerId())
+			return;
+
+		SCR_PopUpNotification popup = SCR_PopUpNotification.GetInstance();
+		if (!popup)
+		{
+			Print("[INF_CaptureStatus] Cannot show capture status: popup notification unavailable.", LogLevel.ERROR);
+			return;
+		}
+
+		SCR_PopupMessage currentMsg = popup.GetCurrentMsg();
+		bool currentCaptureStatus = currentMsg && (currentMsg.m_iPriority == INF_ECaptureStatusPopupPriority.CAPTURING
+			|| currentMsg.m_iPriority == INF_ECaptureStatusPopupPriority.CONTESTED
+			|| currentMsg.m_iPriority == INF_ECaptureStatusPopupPriority.RETAKING
+			|| currentMsg.m_iPriority == INF_ECaptureStatusPopupPriority.INBOUND
+			|| currentMsg.m_iPriority == INF_ECaptureStatusPopupPriority.CAPTURED);
+		if (status == INF_ECaptureStatus.NONE)
+		{
+			if (currentCaptureStatus)
+				popup.HideCurrentMsg();
+			return;
+		}
+
+		string message;
+		switch (status)
+		{
+			case INF_ECaptureStatus.CAPTURING:
+				message = "#INF-Capture-Capturing";
+				break;
+			case INF_ECaptureStatus.CONTESTED:
+				message = "#INF-Capture-Contested";
+				break;
+			case INF_ECaptureStatus.RETAKING:
+				message = "#INF-Capture-Retaking";
+				break;
+			case INF_ECaptureStatus.INBOUND:
+				message = "#INF-Capture-Inbound";
+				break;
+			case INF_ECaptureStatus.CAPTURED:
+				message = "#INF-Capture-Completed";
+				break;
+		}
+
+		if (message.IsEmpty())
+		{
+			Print("[INF_CaptureStatus] Refusing unknown capture status.", LogLevel.WARNING);
+			return;
+		}
+
+		message = WidgetManager.Translate(message);
+
+		if (status == INF_ECaptureStatus.RETAKING || status == INF_ECaptureStatus.CAPTURED)
+		{
+			if (currentCaptureStatus)
+				popup.HideCurrentMsg();
+			int noticePriority = INF_ECaptureStatusPopupPriority.RETAKING;
+			if (status == INF_ECaptureStatus.CAPTURED)
+				noticePriority = INF_ECaptureStatusPopupPriority.CAPTURED;
+			popup.PopupMsg(message, 5, prio: noticePriority, category: SCR_EPopupMsgFilter.TUTORIAL);
+			return;
+		}
+
+		if (status == INF_ECaptureStatus.CONTESTED || status == INF_ECaptureStatus.INBOUND)
+		{
+			int contestedPriority = INF_ECaptureStatusPopupPriority.CONTESTED;
+			if (status == INF_ECaptureStatus.INBOUND)
+				contestedPriority = INF_ECaptureStatusPopupPriority.INBOUND;
+			if (currentMsg && currentMsg.m_iPriority == contestedPriority && currentMsg.m_sText == message)
+				return;
+
+			if (currentCaptureStatus)
+				popup.HideCurrentMsg();
+
+			popup.PopupMsg(message, -1, prio: contestedPriority, category: SCR_EPopupMsgFilter.TUTORIAL);
+			return;
+		}
+
+		if (holdMs <= 0 || remainingMs < 0)
+		{
+			Print("[INF_CaptureStatus] Cannot show capture progress: invalid timing received.", LogLevel.ERROR);
+			return;
+		}
+
+		int priority = INF_ECaptureStatusPopupPriority.CAPTURING;
+
+		ChimeraWorld world = GetGame().GetWorld();
+		WorldTimestamp progressEnd = world.GetServerTimestamp().PlusMilliseconds(remainingMs);
+		WorldTimestamp progressStart = progressEnd.PlusMilliseconds(-holdMs);
+		if (currentMsg && currentMsg.m_iPriority == priority && currentMsg.m_sText == message)
+		{
+			currentMsg.m_fProgressStart = progressStart;
+			currentMsg.m_fProgressEnd = progressEnd;
+			popup.ChangeProgressBarFinish(progressEnd);
+			return;
+		}
+
+		if (currentCaptureStatus)
+			popup.HideCurrentMsg();
+
+		popup.PopupMsg(message, -1, prio: priority, category: SCR_EPopupMsgFilter.TUTORIAL,
+			progressStart: progressStart, progressEnd: progressEnd);
 	}
 
 	protected int m_iINFDebugMarkerLayers;

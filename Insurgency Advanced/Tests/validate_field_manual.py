@@ -51,6 +51,7 @@ class FieldManual(unittest.TestCase):
 
     def test_advanced_category_is_available_to_the_native_menu(self):
         self.assertIn('m_sTitle "Insurgency Advanced"', MANUAL)
+        self.assertIn('m_sTitle "#INF-Manual-Zones-Title"', MANUAL)
         self.assertIn('category.m_sTitle != "Insurgency Advanced"', MENU)
         self.assertIn("override protected void CreateCategoryMenuWidgets()", MENU)
         self.assertIn("m_ConfigRoot.m_aCategories.InsertAt(category, 0)", MENU)

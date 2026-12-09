@@ -288,7 +288,7 @@ class INF_ForestCamps
 		float radius = m_Manager.INF_GetCampFootprintRadius();
 		if (!composition || !composition.IsValid() || radius < 3 || radius > 24)
 		{
-			m_StartupFailure = "Mission initialisation is blocked: invalid camp setup. An administrator needs to check the server log.";
+			m_StartupFailure = "#INF-Startup-CampInvalid";
 			Print("[INF_ForestCamps] Invalid camp composition or footprint radius (expected 3-24m); holding static-site startup.", LogLevel.ERROR);
 			return;
 		}

@@ -10,7 +10,7 @@ GenericEntity {
       "default"
      }
      UIInfo UIInfo "{6AA19CB200000602}" {
-      Name "Search camp for intel"
+      Name "#INF-Action-SearchCamp"
      }
      VisibilityRange 2
      Duration 2

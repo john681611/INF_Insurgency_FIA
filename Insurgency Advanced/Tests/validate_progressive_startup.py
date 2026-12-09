@@ -70,8 +70,8 @@ class ProgressiveStartup(unittest.TestCase):
         self.assertEqual(hints([(False, False), (True, True)]), ["ready"])
 
     def test_startup_failures_stay_distinct_and_cleanup_removes_timers(self):
-        self.assertIn("Mission initialisation is blocked", GRID)
-        self.assertIn("Mission initialisation is blocked", CAMP)
+        self.assertIn("#INF-Startup-IntelMissing", GRID)
+        self.assertIn("#INF-Startup-CampInvalid", CAMP)
         self.assertIn("string GetStartupFailure()", CAMP)
         stop = body(GRID, "override void OnGameModeEnd(")
         self.assertIn("Remove(INF_NotifyStartupProgress)", stop)

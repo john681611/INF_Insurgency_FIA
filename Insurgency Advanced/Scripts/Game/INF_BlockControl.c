@@ -11,6 +11,7 @@ class INF_BlockPresence
 	ref array<vector> m_AllPlayers = {};
 	ref array<vector> m_Players = {};
 	ref array<vector> m_Capturers = {};
+	ref array<int> m_CapturerIDs = {};
 	ref array<vector> m_Enemies = {};
 	protected ref map<string, ref INF_PresenceBucket> m_EnemyCells = new map<string, ref INF_PresenceBucket>();
 	protected ref map<SCR_AIGroup, ref INF_PresenceBucket> m_GroupPositions = new map<SCR_AIGroup, ref INF_PresenceBucket>();
@@ -68,6 +69,7 @@ class INF_BlockPresence
 		m_AllPlayers.Clear();
 		m_Players.Clear();
 		m_Capturers.Clear();
+		m_CapturerIDs.Clear();
 		GetGame().GetPlayerManager().GetPlayers(m_PlayerIDs);
 		foreach (int id : m_PlayerIDs)
 		{
@@ -87,7 +89,10 @@ class INF_BlockPresence
 					&& controller.GetLifeState() == ECharacterLifeState.ALIVE
 					&& (!access || !access.IsInCompartment()) && ground > 0.5
 					&& pos[1] - ground >= -1 && pos[1] - ground <= 5)
+				{
 					m_Capturers.Insert(pos);
+					m_CapturerIDs.Insert(id);
+				}
 			}
 		}
 	}

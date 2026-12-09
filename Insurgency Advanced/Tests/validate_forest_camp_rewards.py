@@ -200,8 +200,8 @@ class ForestCampRewardContracts(unittest.TestCase):
         self.assertIn("INF_ForestCampSearchComponent", prefab)
         self.assertIn("INF_ForestCampSearchAction", prefab)
         self.assertIn('"default"', prefab)
-        self.assertIn('Name "Search camp for intel"', prefab)
-        self.assertIn('outName = "Search camp for intel"', SOURCE)
+        self.assertIn('Name "#INF-Action-SearchCamp"', prefab)
+        self.assertIn('outName = WidgetManager.Translate("#INF-Action-SearchCamp")', SOURCE)
         self.assertIn("{54986385A6AF77B2}Prefabs/Props/Military/Arsenal/ArsenalBoxes/ArsenalBox_Base.et", meta)
 
 
